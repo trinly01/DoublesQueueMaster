@@ -90,6 +90,50 @@ const routes: RouteRecordRaw[] = [
         component: () => import('pages/book/BookBookingPage.vue'),
         meta: { requiresAuth: true },
       },
+      // ── Venue staff/admin console (/manage) ─────────────────────────────
+      {
+        path: 'manage',
+        component: () => import('pages/manage/VenueAdminLayout.vue'),
+        meta: { requiresAuth: true },
+        children: [
+          { path: '', redirect: '/manage/today' },
+          {
+            path: 'today',
+            component: () => import('pages/manage/ManageTodayPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'payments',
+            component: () => import('pages/manage/ManagePaymentsPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'bookings',
+            component: () => import('pages/manage/ManageBookingsPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'bookings/:id',
+            component: () => import('pages/manage/ManageBookingDetailPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'walkin',
+            component: () => import('pages/manage/ManageWalkInPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'facility',
+            component: () => import('pages/manage/ManageFacilityPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
+            path: 'settings',
+            component: () => import('pages/manage/ManageSettingsPage.vue'),
+            meta: { requiresAuth: true },
+          },
+        ],
+      },
     ],
   },
 

@@ -4,6 +4,7 @@
 
 - **Node ≥22.22.0 required for `quasar dev`/`quasar build`** (@quasar/app-vite 2.6.x enforces it). Default shell node may be older — use `nvm use 24.21.0` (or any installed ≥22.22) before building. `vitest`/`eslint`/`vue-tsc` run fine on older node.
 - Windows + Git Bash. nvm-windows root: `%LOCALAPPDATA%\nvm`.
+- Live-backend browser smoke tests should use `http://localhost:9100` — the API CORS allowlist includes that origin, not ad-hoc ports such as 9101.
 
 ## Commands
 

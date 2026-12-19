@@ -323,6 +323,16 @@
             class="full-width"
             @click="router.push('/book')"
           />
+          <q-btn
+            v-if="venueStaffAccess"
+            label="Manage Venue"
+            icon="storefront"
+            color="accent"
+            rounded
+            unelevated
+            class="full-width"
+            @click="router.push('/manage/today')"
+          />
           <div class="row items-center full-width" style="gap: 8px">
             <q-btn
               label="Play 3D"
@@ -1813,6 +1823,7 @@ import { fetchLeaderboardMatches } from 'src/utils/leaderboardFetch';
 import type { DuoLeaderboardEntry } from 'src/composables/useDuoLeaderboard';
 import { useRecentClubs } from 'src/composables/useRecentClubs';
 import { useDupr } from 'src/composables/useDupr';
+import { hasVenueStaffAccess } from 'src/composables/useVenueAdmin';
 
 echarts.use([
   BarChart,
@@ -1838,6 +1849,7 @@ const currentUserId = computed(() => PlayerProfile.state.id);
 const isSsoUser = computed(() => PlayerProfile.state.provider === 'google');
 const { isPaymentExpired, maskNum, maskText } = useProFeatures();
 const Dupr = useDupr();
+const venueStaffAccess = ref(false);
 
 // DUPR compliance — when the partner workspace sets
 // dupr_settings.hide_internal_rating, internal ratings and the tier colors
@@ -3034,6 +3046,10 @@ onMounted(async () => {
   // while connection/settings fetches resolve. Re-invalidated below in case
   // the connection row resolves a different dupr_id.
   if (duprId.value) Dupr.invalidateRating(duprId.value);
+
+  void hasVenueStaffAccess().then((hasAccess) => {
+    venueStaffAccess.value = hasAccess;
+  });
 
   // Attempt server fetch; silently falls back to cache when offline.
   // A 401 (invalid/expired session) is re-thrown here and triggers logout.

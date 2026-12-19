@@ -129,6 +129,7 @@ const PERMS = [
   ['book_sport_types', 'read', {}, ['*']],
   ['directus_users', 'read', {}, USER_SAFE_FIELDS],
   ['directus_files', 'read', {}, FILE_FIELDS],
+  ['directus_files', 'create', {}, ['*']],
 ];
 
 async function main() {
