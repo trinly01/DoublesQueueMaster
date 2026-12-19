@@ -76,6 +76,122 @@
   text-transform: capitalize;
 }
 
+
+.subscription-banner-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 10px 14px 0;
+}
+
+.subscription-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid;
+  box-shadow: 0 8px 18px -14px rgba(34, 25, 52, 0.35);
+}
+
+.subscription-banner-info {
+  color: #334f7d;
+  background: #edf4ff;
+  border-color: rgba(59, 100, 164, 0.38);
+}
+
+.subscription-banner-warning {
+  color: #68470a;
+  background: #fff5dc;
+  border-color: rgba(176, 118, 16, 0.42);
+}
+
+.subscription-banner-critical {
+  color: #7d2828;
+  background: #fff0f0;
+  border-color: rgba(185, 54, 54, 0.45);
+}
+
+.subscription-icon {
+  flex-shrink: 0;
+}
+
+.subscription-title {
+  font-size: 0.84rem;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.subscription-message {
+  margin-top: 1px;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  opacity: 0.92;
+}
+
+.subscription-action {
+  flex-shrink: 0;
+  color: inherit;
+  font-weight: 800;
+}
+
+@media (max-width: 430px) {
+  .subscription-banner {
+    align-items: flex-start;
+    padding: 9px 10px;
+  }
+
+  .subscription-action {
+    margin-top: -2px;
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
+
+
+.billing-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .billing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.billing-item {
+  min-width: 0;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(118, 75, 162, 0.055);
+  border: 1px solid rgba(118, 75, 162, 0.12);
+}
+
+.billing-label {
+  color: #625a72;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.billing-value {
+  margin-top: 3px;
+  color: #373249;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.billing-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #5d536e;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .manage-page {
   max-width: 1080px;
   margin: 0 auto;
@@ -248,6 +364,17 @@
   }
 }
 
+.action-tile:disabled {
+  cursor: not-allowed;
+  background: #eeeaf3;
+  color: #625b70;
+  transform: none;
+}
+
+.action-tile:disabled .action-icon {
+  background: #9f93ad;
+}
+
 .action-icon {
   width: 42px;
   height: 42px;
@@ -372,8 +499,19 @@
 }
 
 .manage-page > .q-tabs .q-tab {
+  min-width: 0;
+  padding: 7px 2px 6px;
   color: #555164;
   font-weight: 700;
+}
+
+.manage-page > .q-tabs .q-tab__icon {
+  font-size: 20px;
+}
+
+.manage-page > .q-tabs .q-tab__label {
+  font-size: 0.66rem;
+  line-height: 1.05;
 }
 
 .manage-page > .q-tabs .q-tab--active {

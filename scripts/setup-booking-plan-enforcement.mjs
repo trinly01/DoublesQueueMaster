@@ -17,7 +17,7 @@
  *      active/trialing      → if reason='billing', reactivate (reason→null)
  *      manual suspensions   → never auto-lifted
  *
- * 5. billing_grace_sweeper — daily: trialing past renews_at → past_due;
+ * 5. billing_grace_sweeper — daily: trialing/active past renews_at → past_due;
  *    past_due past renews_at+7d → suspended/billing (manual suspensions
  *    untouched).
  *
@@ -122,12 +122,12 @@ const FLOWS = [
   },
   {
     name: 'billing_grace_sweeper', icon: 'schedule',
-    description: 'Daily: trial expiry → past_due; past_due past 7d grace → suspended (billing)',
+    description: 'Daily: subscription expiry → past_due; past_due past 7d grace → suspended (billing)',
     trigger: 'schedule', options: { cron: '30 1 * * *' }, // 09:30 PHT daily
     ops: [
-      { name: 'trial_expire', key: 'trial_expire', type: 'likha_sql', options: sql(
+      { name: 'subscription_expire', key: 'subscription_expire', type: 'likha_sql', options: sql(
         `UPDATE book_tenants SET subscription_status = 'past_due'
-         WHERE subscription_status = 'trialing'
+         WHERE subscription_status IN ('trialing', 'active')
            AND subscription_renews_at IS NOT NULL
            AND subscription_renews_at < now()` ) },
       { name: 'past_due_suspend', key: 'past_due_suspend', type: 'likha_sql', options: sql(

@@ -5,7 +5,10 @@
         <div class="manage-title">Today</div>
         <div class="manage-subtitle">{{ todayLabel }} · front-desk operations</div>
       </div>
-      <q-btn unelevated rounded color="accent" icon="add" label="Walk-in" dense class="q-px-md" to="/manage/walkin" />
+      <q-btn
+        unelevated rounded color="accent" icon="add" label="Walk-in" dense class="q-px-md"
+        to="/manage/walkin" :disable="newBookingsDisabled"
+      />
       <q-btn flat dense round icon="refresh" color="accent" aria-label="Refresh" :loading="refreshing" @click="load(true)">
         <q-tooltip>Refresh</q-tooltip>
       </q-btn>
@@ -66,11 +69,11 @@
       </div>
 
       <div class="form-grid q-mb-lg">
-        <button class="action-tile" @click="$router.push('/manage/walkin')">
+        <button class="action-tile" :disabled="newBookingsDisabled" @click="$router.push('/manage/walkin')">
           <span class="action-icon"><q-icon name="person_add" size="22px" /></span>
           <span class="col">
             <span class="action-title">New walk-in booking</span>
-            <span class="action-subtitle">Fast entry for a customer already at the venue</span>
+            <span class="action-subtitle">{{ newBookingsDisabled ? 'Currently disabled for this venue' : 'Fast entry for a customer already at the venue' }}</span>
           </span>
           <q-icon name="chevron_right" color="grey-5" />
         </button>
@@ -171,13 +174,14 @@ import {
   minutesOf,
   operationsSnapshot,
   visibleSlots,
+  venueNewBookingsDisabled,
   type VenueTrendDay,
 } from 'src/utils/venueAdmin';
 
 defineOptions({ name: 'ManageTodayPage' });
 
 const router = useRouter();
-const { activeVenueId } = useVenueAdmin();
+const { activeVenueId, activeVenue } = useVenueAdmin();
 const today = todayStr();
 const courts = ref<AdminCourt[]>([]);
 const todaysBookings = ref<AdminBooking[]>([]);
@@ -217,6 +221,7 @@ const scheduleRows = computed(() =>
 );
 
 const paymentPreview = computed(() => paymentQueue.value.slice(0, 2));
+const newBookingsDisabled = computed(() => venueNewBookingsDisabled(activeVenue.value));
 const money = (n: number | string | null | undefined) => peso(n, 0);
 
 function openBooking(booking: AdminBooking) {

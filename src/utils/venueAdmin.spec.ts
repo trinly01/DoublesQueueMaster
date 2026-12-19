@@ -13,6 +13,10 @@ import {
   normalizeIdArray,
   operationsSnapshot,
   rangesOverlap,
+  subscriptionPlanLabel,
+  subscriptionStatusLabel,
+  venueNewBookingsDisabled,
+  venueSubscriptionNotice,
   venueTrendSeries,
   type AdminBookingLike,
   type AdminSlotLike,
@@ -140,6 +144,85 @@ describe('venueTrendSeries', () => {
     expect(points[13].revenue).toBe(400);
     expect(points[12].revenue).toBe(250.5);
     expect(points.reduce((sum, point) => sum + point.revenue, 0)).toBe(650.5);
+  });
+});
+
+
+describe('venueSubscriptionNotice', () => {
+  const trialVenue = {
+    status: 'active',
+    subscription_plan: 'trial',
+    subscription_status: 'trialing',
+    subscription_renews_at: '2027-01-09',
+  };
+
+  it('shows a near-end trial reminder within thirty days', () => {
+    const notice = venueSubscriptionNotice(trialVenue, '2026-12-19');
+    expect(notice).toMatchObject({
+      kind: 'upcoming',
+      severity: 'info',
+      daysUntil: 21,
+      isTrial: true,
+    });
+    expect(notice?.title).toBe('Trial ends in 21 days');
+  });
+
+  it('uses stronger warning copy inside the final week and on the due date', () => {
+    expect(venueSubscriptionNotice({
+      status: 'active', subscription_status: 'active', subscription_renews_at: '2027-01-09',
+    }, '2027-01-05')).toMatchObject({ kind: 'upcoming', severity: 'warning', daysUntil: 4 });
+    expect(venueSubscriptionNotice(trialVenue, '2027-01-09')).toMatchObject({
+      kind: 'due-today', severity: 'warning', daysUntil: 0,
+    });
+  });
+
+  it('does not show a reminder before the thirty-day window or without a renewal date', () => {
+    expect(venueSubscriptionNotice(trialVenue, '2026-11-01')).toBeNull();
+    expect(venueSubscriptionNotice({ status: 'active', subscription_status: 'active' }, '2026-12-19')).toBeNull();
+  });
+
+  it('counts down the seven-day grace period after expiry', () => {
+    const notice = venueSubscriptionNotice({
+      status: 'active',
+      subscription_status: 'past_due',
+      subscription_renews_at: '2027-01-01',
+    }, '2027-01-05');
+    expect(notice).toMatchObject({
+      kind: 'past-due', severity: 'warning', daysUntil: -4, graceDaysLeft: 3,
+    });
+    expect(venueNewBookingsDisabled({
+      status: 'active', subscription_status: 'past_due', subscription_renews_at: '2027-01-01',
+    }, '2027-01-05')).toBe(false);
+  });
+
+  it('treats an elapsed grace period as operationally disabled even before the sweeper runs', () => {
+    const venue = {
+      status: 'active',
+      subscription_status: 'past_due',
+      subscription_renews_at: '2027-01-01',
+    };
+    expect(venueSubscriptionNotice(venue, '2027-01-09')).toMatchObject({
+      kind: 'grace-ended', severity: 'critical',
+    });
+    expect(venueNewBookingsDisabled(venue, '2027-01-09')).toBe(true);
+  });
+
+  it('prioritizes suspended and cancelled states over the countdown', () => {
+    expect(venueSubscriptionNotice({
+      ...trialVenue, status: 'suspended', suspension_reason: 'billing',
+    }, '2026-12-19')).toMatchObject({ kind: 'suspended', severity: 'critical' });
+    expect(venueNewBookingsDisabled({
+      ...trialVenue, status: 'suspended', suspension_reason: 'billing',
+    }, '2026-12-19')).toBe(true);
+    expect(venueNewBookingsDisabled({
+      ...trialVenue, subscription_status: 'cancelled',
+    }, '2026-12-19')).toBe(true);
+  });
+
+  it('formats billing labels for staff-facing read-only details', () => {
+    expect(subscriptionPlanLabel('trial')).toBe('Trial');
+    expect(subscriptionStatusLabel('past_due')).toBe('Past due');
+    expect(subscriptionStatusLabel(null)).toBe('Not configured');
   });
 });
 

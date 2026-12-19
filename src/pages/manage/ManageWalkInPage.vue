@@ -13,6 +13,18 @@
       <div class="q-mt-sm">Loading courts…</div>
     </div>
 
+    <div v-else-if="newBookingsDisabled" class="manage-empty manage-card">
+      <q-icon name="block" size="56px" color="red-3" class="q-mb-sm" />
+      <div class="text-h6 text-weight-bold">{{ subscriptionNotice?.title || 'New bookings are disabled' }}</div>
+      <div class="text-body2 q-mt-xs" style="max-width: 430px">
+        {{ subscriptionNotice?.message || 'This venue cannot take new bookings right now. Existing bookings can still be managed from the bookings page.' }}
+      </div>
+      <div class="row justify-center q-gutter-sm q-mt-lg">
+        <q-btn unelevated rounded color="accent" label="Open billing" to="/manage/settings?tab=billing" />
+        <q-btn outline rounded color="accent" label="View bookings" to="/manage/bookings" />
+      </div>
+    </div>
+
     <div v-else-if="!activeCourts.length" class="manage-empty manage-card">
       <q-icon name="sports_tennis" size="56px" color="grey-4" class="q-mb-sm" />
       <div class="text-h6 text-weight-bold">No active courts</div>
@@ -169,6 +181,8 @@ import {
   fmtTimeRange,
   minutesOf,
   rangesOverlap,
+  venueNewBookingsDisabled,
+  venueSubscriptionNotice,
 } from 'src/utils/venueAdmin';
 
 defineOptions({ name: 'ManageWalkInPage' });
@@ -206,6 +220,8 @@ const paymentOptions = [
 ];
 
 const activeCourts = computed(() => courts.value.filter((c) => c.status === 'active'));
+const subscriptionNotice = computed(() => venueSubscriptionNotice(venue.value));
+const newBookingsDisabled = computed(() => venueNewBookingsDisabled(venue.value));
 const selectedCourtRow = computed(() => activeCourts.value.find((c) => c.id === selectedCourt.value) ?? null);
 const selectedCourtName = computed(() => selectedCourtRow.value?.name ?? 'Select a court');
 const slotStep = computed(() => Number(venue.value?.slot_minutes) || 60);

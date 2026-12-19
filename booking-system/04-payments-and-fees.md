@@ -83,8 +83,8 @@ The models below are kept for reference and for the Phase 2 design.
   - `subscription_lapse_guard`: `cancelled` → `status=suspended` +
     `suspension_reason=billing`; `active`/`trialing` → auto-reactivates
     billing suspensions only (manual suspensions untouched)
-  - `billing_grace_sweeper` (daily 09:30 PHT): trial past `renews_at` →
-    `past_due`; `past_due` past `renews_at`+7d → suspended/billing
+  - `billing_grace_sweeper` (daily 09:30 PHT): trialing/active past
+    `renews_at` → `past_due`; `past_due` past `renews_at`+7d → suspended/billing
   - `slot_init` gate: court `status<>'active'` or tenant
     `status<>'active'` → new slots `cancelled` — suspended venues stop
     taking bookings immediately

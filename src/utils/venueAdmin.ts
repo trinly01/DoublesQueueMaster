@@ -200,6 +200,165 @@ export function operationsSnapshot(
   };
 }
 
+
+export interface VenueSubscriptionLike {
+  status?: string | null;
+  subscription_plan?: string | null;
+  subscription_status?: string | null;
+  subscription_renews_at?: string | null;
+  suspension_reason?: string | null;
+}
+
+export type VenueSubscriptionSeverity = 'info' | 'warning' | 'critical';
+export type VenueSubscriptionKind = 'upcoming' | 'due-today' | 'past-due' | 'grace-ended' | 'suspended' | 'cancelled';
+
+export interface VenueSubscriptionNotice {
+  kind: VenueSubscriptionKind;
+  severity: VenueSubscriptionSeverity;
+  icon: string;
+  title: string;
+  message: string;
+  renewalDate: string | null;
+  daysUntil: number | null;
+  graceDaysLeft: number | null;
+  isTrial: boolean;
+}
+
+export function dateOnly(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : localDateString(parsed);
+}
+
+export function calendarDaysBetween(startDate: string, endDate: string): number {
+  const start = startDate.split('-').map(Number);
+  const end = endDate.split('-').map(Number);
+  if (start.length !== 3 || end.length !== 3 || [...start, ...end].some((n) => !Number.isFinite(n))) return Number.NaN;
+  return Math.round((Date.UTC(end[0], end[1] - 1, end[2]) - Date.UTC(start[0], start[1] - 1, start[2])) / 86400000);
+}
+
+export function fmtDateLong(value: string | null | undefined): string {
+  const date = dateOnly(value);
+  if (!date) return '';
+  return new Date(`${date}T12:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function subscriptionPlanLabel(plan: string | null | undefined): string {
+  if (!plan) return 'Not configured';
+  return plan.charAt(0).toUpperCase() + plan.slice(1);
+}
+
+export function subscriptionStatusLabel(status: string | null | undefined): string {
+  if (!status) return 'Not configured';
+  if (status === 'past_due') return 'Past due';
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function dayCountLabel(days: number): string {
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
+
+function futureDayPhrase(days: number): string {
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  return `in ${dayCountLabel(days)}`;
+}
+
+export function venueSubscriptionNotice(
+  venue: VenueSubscriptionLike | null | undefined,
+  today = localDateString(new Date()),
+): VenueSubscriptionNotice | null {
+  if (!venue) return null;
+  const venueStatus = (venue.status ?? '').toLowerCase();
+  const subscriptionStatus = (venue.subscription_status ?? '').toLowerCase();
+  const suspensionReason = (venue.suspension_reason ?? '').toLowerCase();
+  const renewalDate = dateOnly(venue.subscription_renews_at);
+  const isTrial = subscriptionStatus === 'trialing' || venue.subscription_plan === 'trial';
+  const base = { renewalDate, isTrial };
+
+  if (venueStatus === 'suspended') {
+    const billing = suspensionReason === 'billing';
+    return {
+      ...base,
+      kind: 'suspended', severity: 'critical', icon: 'block',
+      title: 'New bookings are disabled',
+      message: billing
+        ? 'The venue subscription is suspended. Existing bookings can still be managed.'
+        : 'This venue is suspended by Zyberlab. Existing bookings can still be managed.',
+      daysUntil: renewalDate ? calendarDaysBetween(today, renewalDate) : null,
+      graceDaysLeft: null,
+    };
+  }
+
+  if (subscriptionStatus === 'cancelled') {
+    return {
+      ...base,
+      kind: 'cancelled', severity: 'critical', icon: 'block',
+      title: 'Subscription cancelled',
+      message: 'New customer bookings are disabled. Existing bookings can still be managed.',
+      daysUntil: renewalDate ? calendarDaysBetween(today, renewalDate) : null,
+      graceDaysLeft: null,
+    };
+  }
+
+  if (!renewalDate) return null;
+  const daysUntil = calendarDaysBetween(today, renewalDate);
+  if (!Number.isFinite(daysUntil)) return null;
+
+  if (subscriptionStatus === 'past_due' || daysUntil < 0) {
+    const graceEnd = addDays(renewalDate, 7);
+    const graceDaysLeft = calendarDaysBetween(today, graceEnd);
+    if (Number.isFinite(graceDaysLeft) && graceDaysLeft < 0) {
+      return {
+        ...base,
+        kind: 'grace-ended', severity: 'critical', icon: 'block',
+        title: 'Subscription grace period ended',
+        message: 'The 7-day grace period has ended. New bookings may be disabled when the daily billing check runs.',
+        daysUntil,
+        graceDaysLeft,
+      };
+    }
+    const disableWhen = Number.isFinite(graceDaysLeft) ? futureDayPhrase(Math.max(0, graceDaysLeft)) : 'soon';
+    return {
+      ...base,
+      kind: 'past-due',
+      severity: Number.isFinite(graceDaysLeft) && graceDaysLeft <= 2 ? 'critical' : 'warning',
+      icon: 'warning',
+      title: isTrial ? 'Trial expired' : 'Subscription payment overdue',
+      message: isTrial
+        ? `The trial ended on ${fmtDateLong(renewalDate)}. New customer bookings will be disabled ${disableWhen} unless a plan is activated.`
+        : `Payment is overdue. New customer bookings will be disabled ${disableWhen} unless the subscription is renewed.`,
+      daysUntil,
+      graceDaysLeft: Number.isFinite(graceDaysLeft) ? graceDaysLeft : null,
+    };
+  }
+
+  if (daysUntil > 30) return null;
+  const noun = isTrial ? 'Trial' : 'Subscription renewal';
+  const duePhrase = daysUntil === 0 ? 'today' : `in ${dayCountLabel(daysUntil)}`;
+  return {
+    ...base,
+    kind: daysUntil === 0 ? 'due-today' : 'upcoming',
+    severity: daysUntil <= 7 ? 'warning' : 'info',
+    icon: daysUntil <= 7 ? 'event_busy' : 'event',
+    title: `${noun} ${isTrial ? 'ends' : 'is due'} ${duePhrase}`,
+    message: isTrial
+      ? 'Activate a plan before the trial ends to keep customer bookings enabled.'
+      : 'Settle the venue subscription before this date to keep customer bookings enabled.',
+    daysUntil,
+    graceDaysLeft: null,
+  };
+}
+
+export function venueNewBookingsDisabled(
+  venue: VenueSubscriptionLike | null | undefined,
+  today = localDateString(new Date()),
+): boolean {
+  const kind = venueSubscriptionNotice(venue, today)?.kind;
+  return kind === 'suspended' || kind === 'cancelled' || kind === 'grace-ended';
+}
+
 export interface VenueTrendSlotLike {
   booking?: string | { id?: string | null; status?: string | null } | null;
   date?: string | null;
@@ -228,10 +387,7 @@ function trendLabel(date: string): string {
 }
 
 function timestampDate(value: string | null | undefined): string | null {
-  if (!value) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : localDateString(parsed);
+  return dateOnly(value);
 }
 
 function trendBookingId(slot: VenueTrendSlotLike): string | null {

@@ -70,6 +70,8 @@
       </div>
     </div>
 
+    <ManageSubscriptionBanner v-if="activeVenue" :venue="activeVenue" :can-manage="canManageFacility" />
+
     <q-inner-loading :showing="contextLoading && !contextLoaded">
       <q-spinner-dots size="44px" color="accent" />
     </q-inner-loading>
@@ -109,6 +111,7 @@ import { useVenueAdmin, membershipTenantId, type VenueMembership } from 'src/com
 import { fileUrl } from 'src/composables/useBooking';
 import { useAuth } from 'src/composables/useAuth';
 import { useNotify } from 'src/composables/useNotify';
+import ManageSubscriptionBanner from 'src/components/manage/ManageSubscriptionBanner.vue';
 import 'src/css/book.scss';
 import 'src/css/manage.scss';
 
@@ -122,6 +125,7 @@ const {
   activeVenueId,
   activeVenue,
   staffRole,
+  canManageFacility,
   hasMultipleVenues,
   contextLoading,
   contextLoaded,

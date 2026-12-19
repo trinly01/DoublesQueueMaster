@@ -219,7 +219,7 @@ venue switching (active-venue model, see `02`).
 `plan_change_enforcer` (downgrade → excess courts inactive, earliest ids
 kept) · `subscription_lapse_guard` (cancelled→suspended/billing;
 active→reactivates billing suspensions only) · `billing_grace_sweeper`
-(daily: trial expiry→past_due, past_due+7d→suspended). Plus `slot_init`
+(daily: subscription expiry→past_due, past_due+7d→suspended). Plus `slot_init`
 now cancels slots when court or tenant `status<>'active'` — suspended
 venues stop taking bookings instantly.
 

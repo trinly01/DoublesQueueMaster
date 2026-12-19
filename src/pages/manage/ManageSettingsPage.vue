@@ -19,6 +19,7 @@
       <q-tab name="profile" icon="storefront" label="Profile" />
       <q-tab name="rules" icon="tune" label="Rules" />
       <q-tab name="payments" icon="account_balance_wallet" label="Payments" />
+      <q-tab name="billing" icon="credit_card" label="Billing" />
       <q-tab name="staff" icon="badge" label="Staff" />
     </q-tabs>
 
@@ -202,6 +203,55 @@
         </q-card>
       </div>
 
+      <div v-show="tab === 'billing'">
+        <q-card class="manage-card q-mb-md">
+          <q-card-section>
+            <div class="row items-center q-mb-md">
+              <div class="manage-section-label col">Subscription</div>
+              <q-chip dense :color="billingStatusColor" text-color="white" size="sm">
+                {{ subscriptionStatusLabel(venue?.subscription_status) }}
+              </q-chip>
+            </div>
+
+            <div class="billing-grid q-mt-md">
+              <div class="billing-item">
+                <div class="billing-label">Plan</div>
+                <div class="billing-value">{{ subscriptionPlanLabel(venue?.subscription_plan) }}</div>
+              </div>
+              <div class="billing-item">
+                <div class="billing-label">Renewal / expiry date</div>
+                <div class="billing-value">{{ renewalDisplay }}</div>
+              </div>
+              <div class="billing-item">
+                <div class="billing-label">Court limit</div>
+                <div class="billing-value">{{ courtLimitDisplay }}</div>
+              </div>
+              <div class="billing-item">
+                <div class="billing-label">Billing email</div>
+                <div class="billing-value ellipsis">{{ venue?.billing_email || 'Not configured' }}</div>
+              </div>
+              <div v-if="venue?.suspension_reason" class="billing-item">
+                <div class="billing-label">Suspension reason</div>
+                <div class="billing-value text-capitalize">{{ venue.suspension_reason }}</div>
+              </div>
+            </div>
+
+            <q-separator class="q-my-md" />
+            <div class="billing-help">
+              <q-icon name="lock" size="18px" />
+              <div>
+                Subscription plan, status, and renewal date are managed by Zyberlab.
+                Contact your Zyberlab representative to change plans or report a payment.
+              </div>
+            </div>
+            <div class="text-caption text-grey-7 q-mt-sm">
+              After the due date, the venue stays bookable during a 7-day grace period.
+              If billing is still unresolved after that, new customer bookings are disabled automatically.
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+
       <!-- ── Staff management ──────────────────────────────────────────── -->
       <div v-show="tab === 'staff'">
         <q-card class="manage-card q-mb-md">
@@ -342,6 +392,11 @@ import {
   type VenueStaffRole,
 } from 'src/composables/useVenueAdmin';
 import { useNotify } from 'src/composables/useNotify';
+import {
+  fmtDateLong,
+  subscriptionPlanLabel,
+  subscriptionStatusLabel,
+} from 'src/utils/venueAdmin';
 
 defineOptions({ name: 'ManageSettingsPage' });
 
@@ -350,7 +405,7 @@ const router = useRouter();
 const $q = useQuasar();
 const { notify } = useNotify();
 const { me, activeVenueId, canManageFacility, canManageStaff } = useVenueAdmin();
-const tab = ref(['profile', 'rules', 'payments', 'staff'].includes(String(route.query.tab)) ? String(route.query.tab) : 'profile');
+const tab = ref(['profile', 'rules', 'payments', 'billing', 'staff'].includes(String(route.query.tab)) ? String(route.query.tab) : 'profile');
 const tenantId = computed(() => activeVenueId.value ?? '');
 const venue = ref<AdminVenue | null>(null);
 const paymentMethods = ref<BookPaymentMethod[]>([]);
@@ -421,6 +476,19 @@ const nextMethodSort = computed(() => Math.max(0, ...paymentMethods.value.map((m
 const memberIds = computed(() => new Set(staff.value.map(membershipUserId)));
 const availableSearchResults = computed(() => staffResults.value.filter((u) => !memberIds.value.has(u.id)));
 const ownerCount = computed(() => staff.value.filter((m) => m.role === 'owner').length);
+const renewalDisplay = computed(() => fmtDateLong(venue.value?.subscription_renews_at) || 'Not configured');
+const courtLimitDisplay = computed(() => {
+  const limit = Number(venue.value?.max_courts);
+  return Number.isFinite(limit) && limit > 0 ? `${limit} court${limit === 1 ? '' : 's'}` : 'Unlimited';
+});
+const billingStatusColor = computed(() => {
+  const status = venue.value?.subscription_status;
+  if (status === 'active') return 'positive';
+  if (status === 'trialing') return 'primary';
+  if (status === 'past_due') return 'orange';
+  if (status === 'cancelled') return 'negative';
+  return 'grey-6';
+});
 
 function applyVenue(row: AdminVenue | null) {
   venueName.value = row?.name ?? '';
@@ -669,7 +737,7 @@ watch(staffSearch, () => {
 });
 
 watch(() => route.query.tab, (value) => {
-  if (typeof value === 'string' && ['profile', 'rules', 'payments', 'staff'].includes(value) && value !== tab.value) tab.value = value;
+  if (typeof value === 'string' && ['profile', 'rules', 'payments', 'billing', 'staff'].includes(value) && value !== tab.value) tab.value = value;
 });
 watch(tab, (value) => {
   void router.replace({ query: { ...route.query, tab: value } });

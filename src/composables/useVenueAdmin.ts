@@ -188,6 +188,8 @@ export async function loadVenueAdminContext(force = false): Promise<boolean> {
             'tenant.id', 'tenant.name', 'tenant.slug', 'tenant.status', 'tenant.logo',
             'tenant.timezone', 'tenant.currency', 'tenant.slot_minutes', 'tenant.min_duration',
             'tenant.max_duration', 'tenant.payment_timeout_minutes',
+            'tenant.subscription_plan', 'tenant.subscription_status', 'tenant.subscription_renews_at',
+            'tenant.suspension_reason',
           ],
           filter: { user: { _eq: user.id } },
           sort: ['seq'],

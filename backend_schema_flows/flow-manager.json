@@ -435,7 +435,7 @@
     "accountability": "all"
   },
   {
-    "id": "286b365c-667d-4492-aa8f-f0ffd4a94cc1",
+    "id": "6d030b18-9aeb-4512-9568-3e444441fd28",
     "name": "plan_change_enforcer",
     "icon": "gavel",
     "color": null,
@@ -450,10 +450,23 @@
         "book_tenants"
       ]
     },
-    "operation": "fc19cba7-432f-429f-bcbd-36726e887067",
+    "operation": "6e4dddc0-862d-4ee9-a1ac-9d09d70b9dc7",
     "operations": [
       {
-        "id": "6f72a2e3-1dfd-498d-b596-d726a5800b1d",
+        "id": "6e4dddc0-862d-4ee9-a1ac-9d09d70b9dc7",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "be604e06-55c5-40c5-b44a-f74d96dbe0d9",
+        "reject": null
+      },
+      {
+        "id": "be604e06-55c5-40c5-b44a-f74d96dbe0d9",
         "name": "enforce_cap",
         "key": "enforce_cap",
         "type": "likha_sql",
@@ -467,19 +480,6 @@
           ]
         },
         "resolve": null,
-        "reject": null
-      },
-      {
-        "id": "fc19cba7-432f-429f-bcbd-36726e887067",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "6f72a2e3-1dfd-498d-b596-d726a5800b1d",
         "reject": null
       }
     ],
@@ -2322,7 +2322,7 @@
     "accountability": "all"
   },
   {
-    "id": "7d491a60-1cc5-4fa0-96f3-06385446c1cc",
+    "id": "a4e1dc87-5585-4c46-9321-31ba3a67b2ab",
     "name": "subscription_lapse_guard",
     "icon": "shield",
     "color": null,
@@ -2337,10 +2337,23 @@
         "book_tenants"
       ]
     },
-    "operation": "87785a83-b0c4-47a1-b191-2ec3182cc914",
+    "operation": "1d71d703-7090-4431-b129-f9da52a482a6",
     "operations": [
       {
-        "id": "65a54177-d167-4958-87d3-20d4e4d3b20c",
+        "id": "1d71d703-7090-4431-b129-f9da52a482a6",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "d17cbaa0-e11f-405c-8539-2497dccced9c",
+        "reject": null
+      },
+      {
+        "id": "d17cbaa0-e11f-405c-8539-2497dccced9c",
         "name": "sync_status",
         "key": "sync_status",
         "type": "likha_sql",
@@ -2353,19 +2366,6 @@
           ]
         },
         "resolve": null,
-        "reject": null
-      },
-      {
-        "id": "87785a83-b0c4-47a1-b191-2ec3182cc914",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "65a54177-d167-4958-87d3-20d4e4d3b20c",
         "reject": null
       }
     ],
@@ -3453,7 +3453,7 @@
     "accountability": "all"
   },
   {
-    "id": "a385d921-68bb-44f5-97c2-844c639e9fab",
+    "id": "522dac06-09a9-49e3-9d22-7c4ea2d5047e",
     "name": "court_limit_guard",
     "icon": "gavel",
     "color": null,
@@ -3468,10 +3468,23 @@
         "book_courts"
       ]
     },
-    "operation": "6238a27e-7d60-4b64-96b2-02cd09234742",
+    "operation": "40d6397d-2028-4f89-8327-3cfbdbc803a6",
     "operations": [
       {
-        "id": "36604dde-adcc-41bb-b0b5-11b151d53157",
+        "id": "40d6397d-2028-4f89-8327-3cfbdbc803a6",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "52632525-2a7d-4b7d-b618-9a989bcafe6d",
+        "reject": null
+      },
+      {
+        "id": "52632525-2a7d-4b7d-b618-9a989bcafe6d",
         "name": "cap_court",
         "key": "cap_court",
         "type": "likha_sql",
@@ -3484,19 +3497,6 @@
           ]
         },
         "resolve": null,
-        "reject": null
-      },
-      {
-        "id": "6238a27e-7d60-4b64-96b2-02cd09234742",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "36604dde-adcc-41bb-b0b5-11b151d53157",
         "reject": null
       }
     ],
@@ -3634,33 +3634,33 @@
     "accountability": "all"
   },
   {
-    "id": "aef54b1b-c3ce-4463-972a-afff2504a08a",
+    "id": "b03c3767-8c3a-4ecb-b921-059f4f47e446",
     "name": "billing_grace_sweeper",
     "icon": "schedule",
     "color": null,
-    "description": "Daily: trial expiry → past_due; past_due past 7d grace → suspended (billing)",
+    "description": "Daily: subscription expiry → past_due; past_due past 7d grace → suspended (billing)",
     "trigger": "schedule",
     "options": {
       "cron": "30 1 * * *"
     },
-    "operation": "2f629e71-dacc-4972-81b3-230193e2faef",
+    "operation": "a978e757-715c-4343-b578-bf65ad498fd9",
     "operations": [
       {
-        "id": "2f629e71-dacc-4972-81b3-230193e2faef",
-        "name": "trial_expire",
-        "key": "trial_expire",
+        "id": "a978e757-715c-4343-b578-bf65ad498fd9",
+        "name": "subscription_expire",
+        "key": "subscription_expire",
         "type": "likha_sql",
         "position_x": 30,
         "position_y": 10,
         "options": {
-          "sql": "UPDATE book_tenants SET subscription_status = 'past_due'\n         WHERE subscription_status = 'trialing'\n           AND subscription_renews_at IS NOT NULL\n           AND subscription_renews_at < now()",
+          "sql": "UPDATE book_tenants SET subscription_status = 'past_due'\n         WHERE subscription_status IN ('trialing', 'active')\n           AND subscription_renews_at IS NOT NULL\n           AND subscription_renews_at < now()",
           "binding": []
         },
-        "resolve": "8144a445-f8a0-4593-8685-e0d76daf3372",
+        "resolve": "3a3a8d8e-84e4-420d-89f8-e6eec0e25320",
         "reject": null
       },
       {
-        "id": "8144a445-f8a0-4593-8685-e0d76daf3372",
+        "id": "3a3a8d8e-84e4-420d-89f8-e6eec0e25320",
         "name": "past_due_suspend",
         "key": "past_due_suspend",
         "type": "likha_sql",
