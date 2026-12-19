@@ -1,6 +1,6 @@
 <template>
   <div class="manage-page manage-page-narrow">
-    <div class="manage-header">
+    <div class="manage-header manage-header-with-actions">
       <div class="col">
         <div class="manage-title">Payment verification</div>
         <div class="manage-subtitle">Oldest pending proofs first — approve only after checking amount and reference</div>

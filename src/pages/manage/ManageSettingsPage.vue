@@ -1,6 +1,6 @@
 <template>
   <div class="manage-page">
-    <div class="manage-header">
+    <div class="manage-header manage-header-with-actions">
       <div class="col">
         <div class="manage-title">Venue settings</div>
         <div class="manage-subtitle">Public profile, booking rules, payment methods, and staff access</div>

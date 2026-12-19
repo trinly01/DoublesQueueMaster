@@ -204,15 +204,17 @@ async function req<T>(op: ReqOp): Promise<T> {
 export interface VenueCard extends BookTenant {
   court_count: number;
   min_price: number | null;
+  has_payment: boolean;
 }
 
 // ---------- venue browsing ----------
 export async function fetchVenues(): Promise<VenueCard[]> {
-  const [rows, courts] = await Promise.all([
+  const [rows, courts, paymentMethods] = await Promise.all([
     req<unknown>(
       readItems('book_tenants', {
         fields: ['id', 'name', 'slug', 'logo', 'description', 'address',
-          'contact_phone', 'gcash_name', 'slot_minutes', 'currency'],
+          'contact_phone', 'payment_name', 'gcash_name', 'gcash_number',
+          'bank_details', 'slot_minutes', 'currency'],
         filter: { status: { _eq: 'active' } },
         sort: ['name'],
         limit: 100,
@@ -225,6 +227,13 @@ export async function fetchVenues(): Promise<VenueCard[]> {
         limit: 500,
       }),
     ),
+    req<unknown>(
+      readItems('book_payment_methods', {
+        fields: ['id', 'tenant'],
+        filter: { tenant: { status: { _eq: 'active' } } },
+        limit: 500,
+      }),
+    ),
   ]);
   const byTenant = new Map<string, { count: number; min: number }>();
   for (const c of (Array.isArray(courts) ? courts : []) as { tenant: string; price_per_hour: string | number }[]) {
@@ -234,10 +243,17 @@ export async function fetchVenues(): Promise<VenueCard[]> {
     cur.min = Math.min(cur.min, p);
     byTenant.set(c.tenant, cur);
   }
+  const paymentCount = new Map<string, number>();
+  for (const method of (Array.isArray(paymentMethods) ? paymentMethods : []) as { tenant: string }[]) {
+    paymentCount.set(method.tenant, (paymentCount.get(method.tenant) ?? 0) + 1);
+  }
   return ((Array.isArray(rows) ? rows : []) as BookTenant[]).map((v) => ({
     ...v,
     court_count: byTenant.get(v.id)?.count ?? 0,
     min_price: byTenant.get(v.id)?.min === Infinity ? null : byTenant.get(v.id)?.min ?? null,
+    has_payment: Boolean(
+      (paymentCount.get(v.id) ?? 0) > 0 || v.payment_name || v.gcash_number || v.bank_details,
+    ),
   }));
 }
 

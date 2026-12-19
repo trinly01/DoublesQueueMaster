@@ -7,9 +7,16 @@
           <div class="book-title">Book a Court</div>
           <div class="book-subtitle">Pick a venue near you</div>
         </div>
+      </div>
+
+      <div class="booking-entry-actions q-mb-sm">
         <q-btn
           unelevated rounded color="accent" icon="event_note" label="My bookings"
-          dense size="sm" class="q-px-sm" :to="'/book/my'"
+          dense size="sm" :to="'/book/my'"
+        />
+        <q-btn
+          outline rounded dense no-caps color="accent" icon="storefront"
+          label="Venue staff" aria-label="Venue staff login" size="sm" :to="'/manage/today'"
         />
       </div>
 
@@ -19,7 +26,7 @@
           v-model="search"
           class="book-search-input"
           type="search"
-          placeholder="Search venues by name or area…"
+          placeholder="Search venues…"
           aria-label="Search venues"
         />
         <q-btn v-if="search" flat dense round icon="close" size="sm" color="grey-6"
@@ -66,8 +73,8 @@
                   {{ v.court_count }} court{{ v.court_count === 1 ? '' : 's' }}
                   <template v-if="v.min_price != null"> · from ₱{{ peso(v.min_price) }}/hr</template>
                 </q-chip>
-                <q-chip dense unelevated color="green-1" text-color="green-9" icon="payments" size="sm">
-                  GCash
+                <q-chip v-if="v.has_payment" dense unelevated color="green-1" text-color="green-9" icon="payments" size="sm">
+                  Payment options
                 </q-chip>
               </div>
             </div>
@@ -125,4 +132,16 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .venue-logo { width: 64px; height: 64px; flex-shrink: 0; }
+
+.booking-entry-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  .q-btn {
+    width: 100%;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
 </style>

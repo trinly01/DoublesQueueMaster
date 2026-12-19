@@ -36,15 +36,26 @@
             @click="goLogin"
           />
         </div>
-        <q-btn
-          flat
-          no-caps
-          color="white"
-          class="q-mt-md try-link"
-          icon="bolt"
-          label="Try it now — no sign up"
-          @click="goOpenPlay"
-        />
+        <div class="row q-gutter-sm q-mt-md items-center hero-secondary-links">
+          <q-btn
+            flat
+            no-caps
+            color="white"
+            class="try-link"
+            icon="bolt"
+            label="Try it now — no sign up"
+            @click="goOpenPlay"
+          />
+          <q-btn
+            flat
+            no-caps
+            color="white"
+            class="try-link"
+            icon="storefront"
+            label="Venue staff login"
+            @click="goVenueStaff"
+          />
+        </div>
         <p class="hero-trust q-mt-md">No walking paddles. Just fair games.</p>
       </div>
       <div class="col-12 col-md-5 flex flex-center hero-visual">
@@ -63,6 +74,7 @@ import { useRouter } from 'vue-router';
 const router = useRouter();
 const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
+const goVenueStaff = () => router.push('/manage/today');
 </script>
 
 <style lang="scss" scoped>
@@ -185,6 +197,9 @@ $brand-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   .hero-badge {
     margin-left: auto;
     margin-right: auto;
+  }
+  .hero-secondary-links {
+    justify-content: center;
   }
 }
 </style>

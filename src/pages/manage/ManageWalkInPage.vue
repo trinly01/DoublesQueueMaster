@@ -1,10 +1,10 @@
 <template>
   <div class="manage-page manage-page-narrow">
-    <div class="manage-header">
+    <div class="manage-header manage-header-back">
       <q-btn flat dense round icon="arrow_back" aria-label="Back" @click="$router.back()" />
       <div class="col">
         <div class="manage-title">New walk-in booking</div>
-        <div class="manage-subtitle">For customers already at the venue — payment is marked received</div>
+        <div class="manage-subtitle">On-site customers · payment marked received</div>
       </div>
     </div>
 
@@ -41,8 +41,8 @@
               clickable dense class="q-pa-sm"
               :unelevated="selectedCourt === court.id"
               :outline="selectedCourt !== court.id"
-              :color="selectedCourt === court.id ? 'accent' : 'grey-4'"
-              :text-color="selectedCourt === court.id ? 'white' : 'grey-8'"
+              :color="selectedCourt === court.id ? 'accent' : 'blue-grey-7'"
+              :text-color="selectedCourt === court.id ? 'white' : 'blue-grey-9'"
               @click="selectedCourt = court.id"
             >
               {{ court.name }} · ₱{{ peso(court.price_per_hour) }}/hr
@@ -127,7 +127,7 @@
       <div class="mobile-action-bar">
         <q-btn
           unelevated rounded color="accent" icon="check_circle"
-          label="Create booking" size="lg" class="full-width"
+          label="Create booking" size="md" class="full-width"
           :loading="submitting"
           :disable="!canSubmit"
           @click="submit"

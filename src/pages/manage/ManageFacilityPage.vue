@@ -1,6 +1,6 @@
 <template>
   <div class="manage-page">
-    <div class="manage-header">
+    <div class="manage-header manage-header-with-actions">
       <div class="col">
         <div class="manage-title">Facility</div>
         <div class="manage-subtitle">Courts, weekly hours, closures, and maintenance</div>

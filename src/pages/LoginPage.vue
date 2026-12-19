@@ -12,8 +12,17 @@
           DinkMatch
         </div>
         <div class="text-subtitle1 text-grey-7 q-mb-md">
-          Sign in to your player account
+          {{ venueStaffRedirect ? 'Sign in to manage your venue' : 'Sign in to your player account' }}
         </div>
+      </q-card-section>
+
+      <q-card-section v-if="venueStaffRedirect" class="q-pt-none q-pb-xs">
+        <q-banner class="bg-purple-1 text-purple-9 rounded-borders" dense>
+          <template v-slot:avatar>
+            <q-icon name="storefront" color="accent" />
+          </template>
+          Venue staff use the same DinkMatch login. You will continue to venue and court management after signing in.
+        </q-banner>
       </q-card-section>
 
       <!-- Email verification banner -->
@@ -218,7 +227,7 @@
 <script setup lang="ts">
 import logoUrl from 'src/assets/queue master logo.png';
 import googleIconUrl from 'src/assets/google-icon.svg';
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { LocalStorage } from 'quasar';
 import { useNotify } from 'src/composables/useNotify';
@@ -266,6 +275,9 @@ const verifyError = ref('');
 const router = useRouter();
 const route = useRoute();
 const { notify } = useNotify();
+const venueStaffRedirect = computed(() =>
+  typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/manage'),
+);
 
 const resetGoogleLoading = () => {
   googleLoading.value = false;

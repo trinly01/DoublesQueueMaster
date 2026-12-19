@@ -1,6 +1,6 @@
 <template>
   <div class="manage-page">
-    <div class="manage-header">
+    <div class="manage-header manage-header-with-actions">
       <div class="col">
         <div class="manage-title">Today</div>
         <div class="manage-subtitle">{{ todayLabel }} · front-desk operations</div>

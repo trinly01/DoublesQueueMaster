@@ -13,7 +13,7 @@
     </div>
 
     <template v-else>
-      <div class="manage-header">
+      <div class="manage-header manage-header-back">
         <q-btn flat dense round icon="arrow_back" aria-label="Back" @click="$router.back()" />
         <div class="col">
           <div class="manage-title ellipsis">{{ booking.ref || 'Booking' }}</div>
@@ -280,8 +280,8 @@ const slotGroups = computed(() => {
 function slotColor(statusValue: string): string {
   if (statusValue === 'confirmed') return 'positive';
   if (statusValue === 'held') return 'orange';
-  if (statusValue === 'released') return 'grey-5';
-  return 'grey-4';
+  if (statusValue === 'released') return 'blue-grey-6';
+  return 'blue-grey-5';
 }
 
 async function load(background = false) {

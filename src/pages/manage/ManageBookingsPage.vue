@@ -1,6 +1,6 @@
 <template>
   <div class="manage-page">
-    <div class="manage-header">
+    <div class="manage-header manage-header-with-actions">
       <div class="col">
         <div class="manage-title">Bookings</div>
         <div class="manage-subtitle">Search, filter, check in, cancel, or review payment</div>
@@ -29,8 +29,8 @@
         clickable dense
         :unelevated="mode === option.value"
         :outline="mode !== option.value"
-        :color="mode === option.value ? 'accent' : 'grey-4'"
-        :text-color="mode === option.value ? 'white' : 'grey-8'"
+        :color="mode === option.value ? 'accent' : 'blue-grey-7'"
+        :text-color="mode === option.value ? 'white' : 'blue-grey-9'"
         @click="mode = option.value"
       >
         {{ option.label }}<template v-if="option.count != null"> · {{ option.count }}</template>
@@ -196,10 +196,10 @@ onMounted(() => void load());
 
 <style scoped>
 .date-filter {
-  border: 1px solid rgba(118, 75, 162, 0.18);
+  border: 1px solid rgba(74, 56, 105, 0.38);
   border-radius: 999px;
   background: #fff;
-  color: #555;
+  color: #383346;
   font: inherit;
   font-size: 0.78rem;
   padding: 5px 9px;
