@@ -11,7 +11,10 @@ import {
   detectServerResetAdvantage,
   applyServerResetAdvantage,
 } from 'src/services/cloudSyncHelpers';
-import { CLUB_PRIVILEGE_META_TTL_MS } from 'src/services/clubMembersMapper';
+import {
+  CLUB_PRIVILEGE_META_TTL_MS,
+  type ClubMember,
+} from 'src/services/clubMembersMapper';
 
 // ---------------------------------------------------------------------------
 // Mocks — hoisted so vi.mock factories can reference them
@@ -136,10 +139,12 @@ interface CtxRefs {
   currentClubId: Ref<string>;
   clubAdminIds: Ref<Set<string>>;
   clubModeratorIds: Ref<Set<string>>;
+  clubMembers: Ref<ClubMember[]>;
   currentUserId: Ref<string>;
   isOpenPlay: ComputedRef<boolean>;
   likhaUrl: Ref<string>;
   loadClubData: ReturnType<typeof vi.fn>;
+  refreshClubMembers: ReturnType<typeof vi.fn>;
   refreshPlayerRatings: ReturnType<typeof vi.fn>;
   router: Router;
   lastSyncedServerTimestamp: Ref<number>;
@@ -154,10 +159,12 @@ function makeCtx(overrides: Partial<CloudSyncContext> = {}): CtxRefs {
     currentClubId: ref('clubA'),
     clubAdminIds: ref(new Set(['admin1'])),
     clubModeratorIds: ref(new Set<string>()),
+    clubMembers: ref<ClubMember[]>([]),
     currentUserId: ref('admin1'),
     isOpenPlay: computed(() => false),
     likhaUrl: ref('https://api.test'),
     loadClubData: vi.fn(async () => true),
+    refreshClubMembers: vi.fn(async () => {}),
     refreshPlayerRatings: vi.fn(async () => {}),
     router: {} as Router,
     lastSyncedServerTimestamp: ref(0),
@@ -377,6 +384,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // realtime coalescers/retry timers belong to useCloudSync instances that
+  // are never unmounted in these unit tests. Clear them before leaving fake
+  // timer mode so a prior test's trailing flush cannot fire inside the next
+  // test and contaminate MatchmakingApp/persistence assertions.
+  vi.clearAllTimers();
   vi.useRealTimers();
 });
 
@@ -1381,8 +1393,12 @@ describe('useCloudSync — CAS precondition', () => {
 // useCloudSync — realtime role fields (contract §4 freshness)
 // ===========================================================================
 
-describe('useCloudSync — realtime role fields', () => {
+describe('useCloudSync — realtime membership/role fields', () => {
   const adminJunction = (id: string) => ({ directus_users_id: { id } });
+  const playerJunction = (userId: string, junctionId: string | number) => ({
+    id: junctionId,
+    directus_users_id: { id: userId },
+  });
 
   function mockSubscriptionSequence(messages: unknown[]) {
     mocks.subscribe.mockImplementation(async () => ({
@@ -1422,7 +1438,7 @@ describe('useCloudSync — realtime role fields', () => {
       } | null
     )?.verified;
 
-  it('subscribes with the admins/moderators M2M fields', async () => {
+  it('subscribes with complete membership and role M2M fields', async () => {
     mockSubscriptionSequence([]);
     const { sync } = setupRealtime();
     await sync.startRealtime();
@@ -1431,9 +1447,16 @@ describe('useCloudSync — realtime role fields', () => {
       expect.objectContaining({
         query: expect.objectContaining({
           fields: expect.arrayContaining([
+            'players.id',
+            'players.directus_users_id.id',
             'admins.directus_users_id.id',
             'moderators.directus_users_id.id',
           ]),
+          deep: expect.objectContaining({
+            players: { _limit: -1 },
+            admins: { _limit: -1 },
+            moderators: { _limit: -1 },
+          }),
         }),
       }),
     );
@@ -1512,6 +1535,102 @@ describe('useCloudSync — realtime role fields', () => {
     expect(refs.loadClubData).not.toHaveBeenCalled();
     expect(metaVerified()).toBe(true);
   });
+
+  const membershipMsg = (players: unknown[], lastModified = 4) => ({
+    type: 'subscription',
+    event: 'update',
+    data: [
+      {
+        id: 'uuid-A',
+        players,
+        appState: { matchmaking: makeState({ lastModified }) },
+      },
+    ],
+  });
+
+  it('refreshes and invalidates cached membership when the first realtime payload shows a removed member', async () => {
+    mockSubscriptionSequence([membershipMsg([playerJunction('u1', 1)])]);
+    const { refs, sync } = setupRealtime();
+    refs.clubMembers.value = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+      { id: 'u2', playerJunctionId: '2', playerJunctionIds: ['2'] },
+    ];
+
+    await sync.startRealtime();
+
+    await vi.waitFor(() =>
+      expect(refs.refreshClubMembers).toHaveBeenCalled(),
+    );
+    expect(refs.loadClubData).not.toHaveBeenCalled();
+    expect(metaVerified()).toBe(false);
+  });
+
+  it('refreshes when a duplicate junction row appears for an existing member', async () => {
+    mockSubscriptionSequence([
+      membershipMsg([playerJunction('u1', 1), playerJunction('u1', 2)]),
+    ]);
+    const { refs, sync } = setupRealtime();
+    refs.clubMembers.value = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+    ];
+
+    await sync.startRealtime();
+
+    await vi.waitFor(() =>
+      expect(refs.refreshClubMembers).toHaveBeenCalled(),
+    );
+    expect(refs.loadClubData).not.toHaveBeenCalled();
+    expect(metaVerified()).toBe(false);
+  });
+
+  it('queues a follow-up refresh when another membership edit arrives during a refetch', async () => {
+    mockSubscriptionSequence([
+      membershipMsg([playerJunction('u1', 1)], 4),
+      membershipMsg([playerJunction('u1', 1)], 5),
+    ]);
+    const { refs, sync } = setupRealtime();
+    refs.clubMembers.value = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+      { id: 'u2', playerJunctionId: '2', playerJunctionIds: ['2'] },
+    ];
+    let finishFirstRefresh!: () => void;
+    refs.refreshClubMembers
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishFirstRefresh = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
+
+    await sync.startRealtime();
+    await vi.waitFor(() =>
+      expect(refs.refreshClubMembers).toHaveBeenCalledTimes(1),
+    );
+    // The second realtime drift observation must not overlap the first fetch.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(refs.refreshClubMembers).toHaveBeenCalledTimes(1);
+
+    finishFirstRefresh();
+    await vi.waitFor(() =>
+      expect(refs.refreshClubMembers).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it('does not refresh when realtime membership rows match the cached member list', async () => {
+    mockSubscriptionSequence([membershipMsg([playerJunction('u1', 1)])]);
+    const { refs, sync } = setupRealtime();
+    refs.clubMembers.value = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+    ];
+
+    await sync.startRealtime();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(refs.refreshClubMembers).not.toHaveBeenCalled();
+    expect(refs.loadClubData).not.toHaveBeenCalled();
+    expect(metaVerified()).toBe(true);
+  });
 });
 
 // ===========================================================================
@@ -1522,13 +1641,21 @@ describe('useCloudSync — realtime coalescing', () => {
   const adminJunction = (id: string) => ({ directus_users_id: { id } });
 
   function mockSubscriptionSequence(messages: unknown[]) {
+    let markConsumed!: () => void;
+    const consumed = new Promise<void>((resolve) => {
+      markConsumed = resolve;
+    });
     mocks.subscribe.mockImplementation(async () => ({
       subscription: (async function* () {
         for (const m of messages) yield m;
+        // Reaching this point means the consumer has already processed the
+        // final yielded message and requested the next one.
+        markConsumed();
         await new Promise(() => {}); // keep the stream open
       })(),
       unsubscribe: vi.fn(),
     }));
+    return consumed;
   }
 
   function setupRealtime() {
@@ -1579,12 +1706,19 @@ describe('useCloudSync — realtime coalescing', () => {
       queues: [{ id: 'remoteW', updatedAt: 300 } as never],
     });
     const ownEcho = makeState({ lastModified: 100 });
-    mockSubscriptionSequence([appStateMsg(remoteW), appStateMsg(ownEcho)]);
+    const consumed = mockSubscriptionSequence([
+      appStateMsg(remoteW),
+      appStateMsg(ownEcho),
+    ]);
     const { refs, sync } = setupRealtime();
     refs.lastSyncedServerTimestamp.value = 100; // S — echo ts matches
 
     await sync.startRealtime();
-    await vi.advanceTimersByTimeAsync(60); // receipt + 50ms flush window
+    await consumed;
+    // Flush explicitly: this test asserts buffer winner selection, not timer
+    // scheduling (covered by the trailing-window test below). Keeping the
+    // timer out of the assertion avoids cross-file CPU-contention flakes.
+    sync.flushRealtimeMatchmaking();
 
     expect(refs.lastSyncedServerTimestamp.value).toBe(300);
     const queueIds = (
@@ -1595,7 +1729,7 @@ describe('useCloudSync — realtime coalescing', () => {
 
   it('coalesces a burst into a single newest-wins apply', async () => {
     const persistSpy = vi.spyOn(MatchmakingApp, 'persistSilently');
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       appStateMsg(
         makeState({
           lastModified: 200,
@@ -1619,7 +1753,10 @@ describe('useCloudSync — realtime coalescing', () => {
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
-    await vi.advanceTimersByTimeAsync(60);
+    await consumed;
+    // Buffering/newest-wins is the behavior under test; flush deterministically
+    // rather than depending on fake-timer scheduling under full-suite load.
+    sync.flushRealtimeMatchmaking();
 
     expect(refs.lastSyncedServerTimestamp.value).toBe(300);
     const queueIds = (
@@ -1632,7 +1769,7 @@ describe('useCloudSync — realtime coalescing', () => {
   });
 
   it('does not apply anything before the trailing window elapses', async () => {
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       appStateMsg(
         makeState({
           lastModified: 500,
@@ -1643,6 +1780,7 @@ describe('useCloudSync — realtime coalescing', () => {
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
+    await consumed;
     await vi.advanceTimersByTimeAsync(10); // inside the 50ms window
     expect(refs.lastSyncedServerTimestamp.value).toBe(0);
 
@@ -1651,7 +1789,7 @@ describe('useCloudSync — realtime coalescing', () => {
   });
 
   it('flushes the buffered payload immediately on the pagehide/visibilitychange path', async () => {
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       appStateMsg(
         makeState({
           lastModified: 700,
@@ -1662,6 +1800,7 @@ describe('useCloudSync — realtime coalescing', () => {
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
+    await consumed;
     await vi.advanceTimersByTimeAsync(10); // received; window not elapsed
     expect(refs.lastSyncedServerTimestamp.value).toBe(0);
 
@@ -1672,13 +1811,14 @@ describe('useCloudSync — realtime coalescing', () => {
   });
 
   it('handles role-field diffs per-message at receipt, ahead of the flush', async () => {
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       roleAppStateMsg([adminJunction('admin1')], [], 1), // baseline
       roleAppStateMsg([], [adminJunction('mod1')], 2), // admin→mod change
     ]);
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
+    await consumed;
     // 10ms — inside the coalesce window: appState is still buffered, but
     // the role diff already ran at RECEIPT.
     await vi.advanceTimersByTimeAsync(10);
@@ -1686,19 +1826,22 @@ describe('useCloudSync — realtime coalescing', () => {
     expect(metaVerified()).toBe(false);
     expect(refs.lastSyncedServerTimestamp.value).toBe(0);
 
-    await vi.advanceTimersByTimeAsync(50);
+    // Flush explicitly — automatic timer flushing is covered by the
+    // single-message trailing-window test above.
+    sync.flushRealtimeMatchmaking();
     // Max-ts appState (lm=2) applied on flush.
     expect(refs.lastSyncedServerTimestamp.value).toBe(2);
   });
 
   it('stamps stream health on receipt — the coalesce window is not staleness', async () => {
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       roleAppStateMsg([adminJunction('admin1')], [], 1), // baseline
       roleAppStateMsg([], [adminJunction('mod1')], 2), // receipt proof
     ]);
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
+    await consumed;
     await vi.advanceTimersByTimeAsync(10);
     // Receipt proven: the role handler ran (it fires before buffering).
     expect(refs.loadClubData).toHaveBeenCalledWith('clubA');
@@ -1711,7 +1854,7 @@ describe('useCloudSync — realtime coalescing', () => {
   });
 
   it('non-appState messages bypass the buffer without clearing it', async () => {
-    mockSubscriptionSequence([
+    const consumed = mockSubscriptionSequence([
       appStateMsg(
         makeState({
           lastModified: 400,
@@ -1735,13 +1878,34 @@ describe('useCloudSync — realtime coalescing', () => {
     const { refs, sync } = setupRealtime();
 
     await sync.startRealtime();
-    await vi.advanceTimersByTimeAsync(60);
+    await consumed;
+    sync.flushRealtimeMatchmaking();
 
     expect(refs.lastSyncedServerTimestamp.value).toBe(500);
     const queueIds = (
       MatchmakingApp.state.queues as unknown as Array<{ id: string }>
     ).map((q) => q.id);
     expect(queueIds).toEqual(['q500']);
+  });
+
+  it('drops a queued realtime row whose club id no longer matches the active club', async () => {
+    const consumed = mockSubscriptionSequence([
+      appStateMsg(
+        makeState({
+          lastModified: 900,
+          queues: [{ id: 'foreign-q', updatedAt: 900 } as never],
+        }),
+        { id: 'uuid-other' },
+      ),
+    ]);
+    const { refs, sync } = setupRealtime();
+
+    await sync.startRealtime();
+    await consumed;
+    sync.flushRealtimeMatchmaking();
+
+    expect(refs.lastSyncedServerTimestamp.value).toBe(0);
+    expect(MatchmakingApp.state.queues).toEqual([]);
   });
 });
 

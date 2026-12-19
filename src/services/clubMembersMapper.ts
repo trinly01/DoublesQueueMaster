@@ -48,9 +48,77 @@ export interface MappedClubMembers {
 }
 
 const userIdOf = (u: unknown): string => {
+  if (typeof u === 'string') return u;
   const id = (u as { id?: unknown } | null | undefined)?.id;
   return typeof id === 'string' ? id : '';
 };
+
+const junctionIdOf = (id: unknown): string => {
+  if (typeof id === 'string' || typeof id === 'number') return String(id);
+  return '';
+};
+
+/**
+ * Order-independent signature of the club's players M2M rows, including the
+ * junction row ids so duplicate memberships for the same user are visible.
+ * Numeric junction ids are normalized because Directus returns numbers while
+ * the client interfaces type them as strings.
+ */
+export function playerJunctionSignature(players: unknown): string {
+  if (!Array.isArray(players)) return '';
+  return players
+    .map((p) => {
+      const row = p as { id?: unknown; directus_users_id?: unknown };
+      const userId = userIdOf(row.directus_users_id);
+      if (!userId) return undefined;
+      return `${userId}:${junctionIdOf(row.id)}`;
+    })
+    .filter((pair): pair is string => typeof pair === 'string')
+    .sort()
+    .join('|');
+}
+
+/**
+ * Matching signature for the mapped/cached member list. Falls back to the
+ * legacy singular junction id for cache entries written before duplicate
+ * junction tracking existed.
+ */
+export function clubMemberJunctionSignature(members: ClubMember[]): string {
+  const pairs: string[] = [];
+  for (const member of members) {
+    const junctionIds =
+      member.playerJunctionIds && member.playerJunctionIds.length > 0
+        ? member.playerJunctionIds
+        : member.playerJunctionId
+          ? [member.playerJunctionId]
+          : [];
+    if (junctionIds.length === 0) {
+      // Keep the member visible in the signature even when an old cache or a
+      // permission-stripped payload has no junction id. The server-side
+      // signature uses the same empty-id shape, so missing ids degrade to
+      // user-level comparison instead of a permanent false mismatch.
+      pairs.push(`${member.id}:`);
+      continue;
+    }
+    for (const id of junctionIds) {
+      pairs.push(`${member.id}:${junctionIdOf(id)}`);
+    }
+  }
+  return pairs.sort().join('|');
+}
+
+/**
+ * True when a players-M2M payload and the cached member list describe the
+ * same membership rows.
+ */
+export function playerJunctionsMatchMembers(
+  players: unknown,
+  members: ClubMember[],
+): boolean {
+  return (
+    playerJunctionSignature(players) === clubMemberJunctionSignature(members)
+  );
+}
 
 /**
  * Single source of truth for turning a Directus club payload into the

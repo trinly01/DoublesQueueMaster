@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ref } from 'vue';
 import { MatchmakingApp } from 'src/services/matchmaking';
 import type { ClubMember, ClubSettingsSort } from './useClubMembers';
+import {
+  clubMemberJunctionSignature,
+  playerJunctionSignature,
+  playerJunctionsMatchMembers,
+} from 'src/services/clubMembersMapper';
 
 // Mock useNotify
 vi.mock('src/composables/useNotify', () => ({
@@ -39,7 +44,8 @@ vi.mock('@likha-erp/likha-sdk', () => ({
 
 import { useClubMembers } from './useClubMembers';
 import { likhaClient } from 'src/services/likhaClient';
-import { updateItem } from '@likha-erp/likha-sdk';
+import { readItems, updateItem } from '@likha-erp/likha-sdk';
+import { LocalStorage } from 'quasar';
 
 function makeMembers(): ClubMember[] {
   return [
@@ -393,6 +399,33 @@ describe('useClubMembers — refreshClubMembers', () => {
     expect(likhaClient.request).not.toHaveBeenCalled();
   });
 
+  it('fetches complete membership and role relations without the nested-row cap', async () => {
+    (likhaClient.request as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { players: [], admins: [], moderators: [] },
+    ]);
+    const { context } = makeContext();
+    const { refreshClubMembers } = useClubMembers(context);
+
+    await refreshClubMembers();
+
+    expect(readItems).toHaveBeenCalledWith(
+      'club',
+      expect.objectContaining({
+        fields: expect.arrayContaining([
+          'players.id',
+          'players.directus_users_id.id',
+          'admins.id',
+          'moderators.id',
+        ]),
+        deep: {
+          players: { _limit: -1 },
+          admins: { _limit: -1 },
+          moderators: { _limit: -1 },
+        },
+      }),
+    );
+  });
+
   it('maps API response to clubMembers', async () => {
     (likhaClient.request as ReturnType<typeof vi.fn>).mockResolvedValue([
       {
@@ -462,6 +495,38 @@ describe('useClubMembers — refreshClubMembers', () => {
     expect(alice?.playerJunctionIds).toEqual(['pj1', 'pj1b']);
     const bob = clubMembers.value.find((m) => m.id === 'u2');
     expect(bob?.playerJunctionIds).toEqual(['pj2']);
+  });
+
+  it('rewrites the club_meta member cache without an externally removed member', async () => {
+    (likhaClient.request as ReturnType<typeof vi.fn>).mockResolvedValue([
+      {
+        players: [
+          {
+            id: 'pj1',
+            directus_users_id: { id: 'u1', username: 'alice' },
+          },
+          {
+            id: 'pj3',
+            directus_users_id: { id: 'u3', username: 'charlie' },
+          },
+        ],
+        admins: [],
+        moderators: [],
+      },
+    ]);
+    const { context, clubMembers } = makeContext();
+    const { refreshClubMembers } = useClubMembers(context);
+
+    await refreshClubMembers();
+
+    expect(clubMembers.value.map((m) => m.id)).toEqual(['u1', 'u3']);
+    const metaWrite = vi
+      .mocked(LocalStorage.set)
+      .mock.calls.find(([key]) => key === 'club_meta_club-123');
+    expect(metaWrite).toBeTruthy();
+    const writtenMeta = metaWrite?.[1] as { members?: ClubMember[] };
+    expect(writtenMeta.members?.map((m) => m.id)).toEqual(['u1', 'u3']);
+    expect(writtenMeta.members?.some((m) => m.id === 'u2')).toBe(false);
   });
 
   it('handles empty result', async () => {
@@ -718,5 +783,61 @@ describe('useClubMembers — adminMatchStats lazy gate (C4)', () => {
     const { context } = makeContext();
     const { adminMatchStats } = useClubMembers(context);
     expect(adminMatchStats.value['Alice'].total).toBe(1);
+  });
+});
+
+describe('club member junction signatures', () => {
+  it('treats numeric server junction ids and cached string ids as equal regardless of order', () => {
+    const players = [
+      { id: 2, directus_users_id: { id: 'u2' } },
+      { id: 1, directus_users_id: { id: 'u1' } },
+    ];
+    const members: ClubMember[] = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+      { id: 'u2', playerJunctionId: '2', playerJunctionIds: ['2'] },
+    ];
+
+    expect(playerJunctionSignature(players)).toBe(
+      clubMemberJunctionSignature(members),
+    );
+    expect(playerJunctionsMatchMembers(players, members)).toBe(true);
+  });
+
+  it('detects a removed member row', () => {
+    const members: ClubMember[] = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+      { id: 'u2', playerJunctionId: '2', playerJunctionIds: ['2'] },
+    ];
+    const playersAfterRemoval = [{ id: 1, directus_users_id: { id: 'u1' } }];
+
+    expect(playerJunctionsMatchMembers(playersAfterRemoval, members)).toBe(
+      false,
+    );
+  });
+
+  it('detects duplicate junction rows even when the user remains the same', () => {
+    const members: ClubMember[] = [
+      { id: 'u1', playerJunctionId: '1', playerJunctionIds: ['1'] },
+    ];
+    const duplicateRows = [
+      { id: 1, directus_users_id: { id: 'u1' } },
+      { id: 2, directus_users_id: { id: 'u1' } },
+    ];
+
+    expect(playerJunctionsMatchMembers(duplicateRows, members)).toBe(false);
+  });
+
+  it('uses the legacy singular junction id as a cache fallback', () => {
+    const members: ClubMember[] = [{ id: 'u1', playerJunctionId: '9' }];
+    const players = [{ id: 9, directus_users_id: { id: 'u1' } }];
+
+    expect(playerJunctionsMatchMembers(players, members)).toBe(true);
+  });
+
+  it('degrades to user-level comparison when both sides lack junction ids', () => {
+    const members: ClubMember[] = [{ id: 'u1' }];
+    const players = [{ directus_users_id: { id: 'u1' } }];
+
+    expect(playerJunctionsMatchMembers(players, members)).toBe(true);
   });
 });

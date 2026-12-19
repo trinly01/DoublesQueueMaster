@@ -20,6 +20,8 @@ import { useNotify } from 'src/composables/useNotify';
 import { useAuth, registerBeforeLogoutHook } from 'src/composables/useAuth';
 import {
   isClubPrivilegeMetaVerified,
+  playerJunctionsMatchMembers,
+  type ClubMember,
   type ClubPrivilegeMeta,
 } from 'src/services/clubMembersMapper';
 import {
@@ -83,12 +85,14 @@ export interface CloudSyncContext {
   currentClubId: Ref<string>;
   clubAdminIds: Ref<Set<string>>;
   clubModeratorIds: Ref<Set<string>>;
+  clubMembers: Ref<ClubMember[]>;
   currentUserId: Ref<string>;
   isOpenPlay: ComputedRef<boolean>;
   likhaUrl: Ref<string>;
   // Returns whether the server payload (incl. member list) was applied —
   // callers may ignore it.
   loadClubData: (clubId: string) => Promise<unknown>;
+  refreshClubMembers: () => Promise<void>;
   refreshPlayerRatings: () => Promise<void>;
   router: Router;
   lastSyncedServerTimestamp: Ref<number>;
@@ -111,10 +115,12 @@ export function useCloudSync(ctx: CloudSyncContext) {
     currentClubId,
     clubAdminIds,
     clubModeratorIds,
+    clubMembers,
     currentUserId,
     isOpenPlay,
     likhaUrl,
     loadClubData,
+    refreshClubMembers,
     router,
     lastSyncedServerTimestamp,
     saveLastSyncedTimestamp,
@@ -905,14 +911,43 @@ export function useCloudSync(ctx: CloudSyncContext) {
         };
   };
 
-  // ---- Realtime role-field watch (contract §4 freshness) ----------------
-  // The subscription now carries the admins/moderators M2M user ids. When
-  // they change, the verified privilege snapshot cached in club_meta_* is
-  // stale: a demoted admin's entry would keep authorizing pushes until the
-  // next fresh fetch. We invalidate `verified` (fail-closed — pushes stop)
-  // and run the existing loadClubData refresh, which re-fetches the M2M
-  // and rewrites the entry with verified:true + a fresh TTL timestamp.
+  // ---- Realtime membership/role-field watch (contract §4 freshness) -----
+  // The subscription carries the players/admins/moderators M2M ids. Role
+  // changes are diffed against the previous realtime payload (the local
+  // privilege sets are intersected with members, so they are not a faithful
+  // role snapshot). Player membership rows are compared directly with the
+  // cached/mapped member list — including junction ids — so an externally
+  // removed or duplicated member is detected even on the first update after
+  // the subscription starts. Either change makes the verified club_meta_*
+  // privilege snapshot stale: invalidate it fail-closed, then refresh. A
+  // role change uses the full loadClubData path; a players-only change only
+  // needs the lighter member refresh, which rewrites club_meta_*.members.
   let lastRoleSnapshot: { uuid: string; key: string } | null = null;
+  let memberRefreshInFlight = false;
+  let memberRefreshQueued = false;
+
+  // Membership edits can arrive in bursts (or while the first authoritative
+  // refetch is still in flight). Never overlap refetches, but remember that a
+  // newer edit was observed so eventual consistency does not depend on whether
+  // the in-flight response happened to include that edit.
+  const requestMemberRefresh = () => {
+    if (memberRefreshInFlight) {
+      memberRefreshQueued = true;
+      return;
+    }
+    memberRefreshInFlight = true;
+    void refreshClubMembers()
+      .catch((err) => {
+        console.warn('[realtime] member-change refresh failed:', err);
+      })
+      .finally(() => {
+        memberRefreshInFlight = false;
+        if (memberRefreshQueued) {
+          memberRefreshQueued = false;
+          requestMemberRefresh();
+        }
+      });
+  };
 
   const extractRoleIds = (rel: unknown): string[] => {
     if (!Array.isArray(rel)) return [];
@@ -931,29 +966,7 @@ export function useCloudSync(ctx: CloudSyncContext) {
     return ids.sort();
   };
 
-  const handleRealtimeRoleFields = (item: unknown) => {
-    const row = item as {
-      admins?: unknown;
-      moderators?: unknown;
-    } | null;
-    // Payloads without the M2M fields (older server, stripped response)
-    // carry no role signal — nothing to diff.
-    if (!row || (row.admins === undefined && row.moderators === undefined)) {
-      return;
-    }
-    const uuid = currentClubUUID.value;
-    const key = JSON.stringify({
-      admins: extractRoleIds(row.admins),
-      moderators: extractRoleIds(row.moderators),
-    });
-    if (lastRoleSnapshot?.uuid === uuid && lastRoleSnapshot.key === key) {
-      return; // unchanged since last observation
-    }
-    const firstObservation =
-      !lastRoleSnapshot || lastRoleSnapshot.uuid !== uuid;
-    lastRoleSnapshot = { uuid, key };
-    if (firstObservation) return; // seed baseline — no refresh storm
-
+  const invalidateVerifiedClubMeta = () => {
     const metaKey = `club_meta_${currentClubId.value}`;
     const meta = LocalStorage.getItem(metaKey) as Record<
       string,
@@ -962,11 +975,56 @@ export function useCloudSync(ctx: CloudSyncContext) {
     if (meta && typeof meta === 'object') {
       LocalStorage.set(metaKey, { ...meta, verified: false });
     }
-    if (currentClubId.value) {
-      void loadClubData(currentClubId.value).catch((err) => {
-        console.warn('[realtime] role-change refresh failed:', err);
-      });
+  };
+
+  const handleRealtimeMembershipFields = (item: unknown) => {
+    const row = item as {
+      admins?: unknown;
+      moderators?: unknown;
+      players?: unknown;
+    } | null;
+    // Payloads without any M2M fields (older server, stripped response)
+    // carry no membership signal — nothing to diff.
+    if (
+      !row ||
+      (row.admins === undefined &&
+        row.moderators === undefined &&
+        row.players === undefined)
+    ) {
+      return;
     }
+
+    let rolesChanged = false;
+    if (row.admins !== undefined || row.moderators !== undefined) {
+      const uuid = currentClubUUID.value;
+      const key = JSON.stringify({
+        admins: extractRoleIds(row.admins),
+        moderators: extractRoleIds(row.moderators),
+      });
+      const firstObservation =
+        !lastRoleSnapshot || lastRoleSnapshot.uuid !== uuid;
+      rolesChanged =
+        !firstObservation && lastRoleSnapshot?.key !== key;
+      lastRoleSnapshot = { uuid, key };
+    }
+
+    const playersChanged =
+      row.players !== undefined &&
+      !playerJunctionsMatchMembers(row.players, clubMembers.value);
+
+    if (!rolesChanged && !playersChanged) return;
+    invalidateVerifiedClubMeta();
+
+    if (rolesChanged) {
+      if (currentClubId.value) {
+        void loadClubData(currentClubId.value).catch((err) => {
+          console.warn('[realtime] role-change refresh failed:', err);
+        });
+      }
+      return;
+    }
+
+    requestMemberRefresh();
   };
 
   // Non-privileged server-wins overwrite, extracted so the whole sweep is
@@ -1297,12 +1355,23 @@ export function useCloudSync(ctx: CloudSyncContext) {
               // Commit-order token — the coalescer/apply guard order by
               // this, never by the skewable in-payload lastModified.
               'date_updated',
-              // Role M2M ids ride along so a server-side role change can
-              // invalidate the verified club_meta_* privilege snapshot
-              // (contract §4). Dot-notation M2M verified for Player tokens.
+              // Membership/role M2M ids ride along so server-side membership
+              // changes can invalidate the verified club_meta_* privilege
+              // snapshot and refresh the member-list cache (contract §4).
+              // Dot-notation M2M verified for Player tokens.
+              'players.id',
+              'players.directus_users_id.id',
               'admins.directus_users_id.id',
               'moderators.directus_users_id.id',
             ],
+            // Nested relations otherwise cap at ~100 rows; large clubs need
+            // the complete players signature or a member past the cap would
+            // look spuriously added/removed on every realtime payload.
+            deep: {
+              players: { _limit: -1 },
+              admins: { _limit: -1 },
+              moderators: { _limit: -1 },
+            },
           },
         },
       );
@@ -1319,10 +1388,19 @@ export function useCloudSync(ctx: CloudSyncContext) {
             // data is an array for create/update, but tolerate a bare object
             // in case a server/SDK version returns the item directly.
             const item = Array.isArray(msg.data) ? msg.data[0] : msg.data;
-            // Role-field diff runs PER-MESSAGE before buffering — role
-            // changes are tiny but must not wait for (or be dropped by)
-            // the appState coalescer, and they trigger loadClubData.
-            handleRealtimeRoleFields(item);
+            // A club switch unsubscribes the old stream, but an already
+            // queued message can still be delivered while the iterator is
+            // settling. Never apply or refresh from a row for another club.
+            if (
+              typeof item?.id === 'string' &&
+              item.id !== currentClubUUID.value
+            ) {
+              continue;
+            }
+            // Membership/role diffs run PER-MESSAGE before buffering — they
+            // are tiny but must not wait for (or be dropped by) the appState
+            // coalescer, and they refresh membership/privilege caches.
+            handleRealtimeMembershipFields(item);
             const matchmaking = item?.appState?.matchmaking;
             const itemCommitTs = item?.date_updated
               ? Date.parse(item.date_updated)

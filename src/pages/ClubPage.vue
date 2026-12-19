@@ -1702,6 +1702,7 @@ import type { Player, CompletedMatch } from '../services/matchmaking';
 import type { MatchMeta } from '../types/matchMeta';
 import { readItems, readMe } from '@likha-erp/likha-sdk';
 import { likhaClient, LIKHA_URL } from 'src/services/likhaClient';
+import { playerJunctionsMatchMembers } from 'src/services/clubMembersMapper';
 import { useAuth } from 'src/composables/useAuth';
 import { useCloudSync } from '../composables/useCloudSync';
 import { useClubData } from '../composables/useClubData';
@@ -2800,6 +2801,11 @@ const saveLastAppliedCommitTs = (clubId: string, ts: number) => {
 let _refreshPlayerRatings: () => Promise<void> = async () => {};
 const refreshPlayerRatingsLazy = () => _refreshPlayerRatings();
 
+// Lazy wrapper for refreshClubMembers — useCloudSync is created before the
+// members composable, but realtime events only fire after setup completes.
+let _refreshClubMembers: () => Promise<void> = async () => {};
+const refreshClubMembersLazy = () => _refreshClubMembers();
+
 // Lazy getter for dataFetchBar — breaks useClubData/useCloudSync circular dependency
 let getDataFetchBar: () =>
   | { start: () => void; stop: () => void }
@@ -2867,10 +2873,12 @@ const {
   currentClubId,
   clubAdminIds,
   clubModeratorIds,
+  clubMembers,
   currentUserId,
   isOpenPlay,
   likhaUrl,
   loadClubData: (clubId: string) => loadClubData(clubId),
+  refreshClubMembers: refreshClubMembersLazy,
   refreshPlayerRatings: refreshPlayerRatingsLazy,
   router,
   lastSyncedServerTimestamp,
@@ -3029,6 +3037,7 @@ const {
   currentUserId,
   currentUserName,
 });
+_refreshClubMembers = refreshClubMembers;
 
 // Leaderboard composable — extracted fetch/cache logic
 const {
@@ -3391,6 +3400,7 @@ const refreshPlayerRatings = async () => {
       readItems('club', {
         filter: { id: { _eq: currentClubUUID.value } },
         fields: [
+          'players.id',
           'players.directus_users_id.id',
           'players.directus_users_id.rating',
           'players.directus_users_id.rating_updated_at',
@@ -3409,6 +3419,7 @@ const refreshPlayerRatings = async () => {
     const club = result?.[0] as unknown as
       | {
           players?: Array<{
+            id?: string | number;
             directus_users_id?: {
               id: string;
               rating?: number;
@@ -3424,6 +3435,26 @@ const refreshPlayerRatings = async () => {
         }
       | undefined;
     if (!club?.players) return;
+
+    // This ratings poll already reads the complete players M2M. Use the
+    // junction-row signature as a low-cost membership watchdog: when a member
+    // was added/removed outside this client (or realtime was dropped), pull
+    // the authoritative member list and rewrite club_meta_*.members instead
+    // of leaving the stale LocalStorage-backed list visible.
+    if (!playerJunctionsMatchMembers(club.players, clubMembers.value)) {
+      // Membership drift can also mean a removed admin/moderator's cached
+      // write privilege is stale. Match the realtime path: fail closed before
+      // the authoritative refetch, which rewrites verified:true on success.
+      const metaKey = `club_meta_${currentClubId.value}`;
+      const meta = LocalStorage.getItem(metaKey) as Record<
+        string,
+        unknown
+      > | null;
+      if (meta && typeof meta === 'object') {
+        LocalStorage.set(metaKey, { ...meta, verified: false });
+      }
+      await refreshClubMembers();
+    }
 
     let changed = false;
     // Precompute userId → player once — Object.values().find() per member was
