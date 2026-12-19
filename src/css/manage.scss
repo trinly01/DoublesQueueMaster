@@ -463,3 +463,82 @@
     padding-right: 22px;
   }
 }
+
+.trend-header {
+  gap: 8px;
+}
+
+.trend-subtitle {
+  color: #555164;
+  line-height: 1.25;
+}
+
+.trend-total {
+  flex-shrink: 0;
+  min-width: 54px;
+  margin-left: 8px;
+  text-align: right;
+}
+
+.trend-total-value {
+  color: #39334d;
+  font-size: 0.98rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.trend-total-label {
+  margin-top: 2px;
+  color: #555164;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.25px;
+}
+
+.trend-chart {
+  width: 100%;
+  height: 190px;
+}
+
+.trend-loading,
+.trend-error {
+  min-height: 168px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #555164;
+}
+
+.trend-error {
+  justify-content: flex-start;
+  padding: 0 4px;
+}
+
+.trend-empty {
+  padding-top: 4px;
+  color: #625c70;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+@media (max-width: 430px) {
+  .trend-header {
+    flex-wrap: wrap;
+  }
+
+  .trend-header > .col {
+    flex: 1 1 100%;
+  }
+
+  .trend-total {
+    margin-left: 0;
+    margin-right: 16px;
+    text-align: left;
+  }
+
+  .trend-chart {
+    height: 174px;
+  }
+}

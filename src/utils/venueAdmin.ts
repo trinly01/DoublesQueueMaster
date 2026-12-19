@@ -200,6 +200,89 @@ export function operationsSnapshot(
   };
 }
 
+export interface VenueTrendSlotLike {
+  booking?: string | { id?: string | null; status?: string | null } | null;
+  date?: string | null;
+  status?: string | null;
+}
+
+export interface VenueTrendPaymentLike extends AdminPaymentLike {
+  paid_at?: string | null;
+  date_created?: string | null;
+}
+
+export interface VenueTrendDay {
+  date: string;
+  label: string;
+  bookings: number;
+  revenue: number;
+}
+
+const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const TREND_INACTIVE_BOOKING_STATUSES = new Set(['cancelled', 'rejected', 'expired']);
+const TREND_INACTIVE_SLOT_STATUSES = new Set(['cancelled', 'released']);
+
+function trendLabel(date: string): string {
+  const [, month, day] = date.split('-').map(Number);
+  return `${TREND_MONTHS[(month || 1) - 1]} ${day || ''}`.trim();
+}
+
+function timestampDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : localDateString(parsed);
+}
+
+function trendBookingId(slot: VenueTrendSlotLike): string | null {
+  const booking = slot.booking;
+  if (!booking) return null;
+  if (typeof booking === 'string') return booking;
+  if (booking.status && TREND_INACTIVE_BOOKING_STATUSES.has(booking.status)) return null;
+  return booking.id ?? null;
+}
+
+export function venueTrendSeries(
+  slotRows: VenueTrendSlotLike[],
+  paymentRows: VenueTrendPaymentLike[],
+  endDate: string,
+  days = 14,
+): VenueTrendDay[] {
+  const count = Number.isFinite(days) ? Math.max(1, Math.floor(days)) : 14;
+  const start = addDays(endDate, -(count - 1));
+  const points: VenueTrendDay[] = Array.from({ length: count }, (_, index) => {
+    const date = addDays(start, index);
+    return { date, label: trendLabel(date), bookings: 0, revenue: 0 };
+  });
+  const byDate = new Map(points.map((point) => [point.date, point]));
+  const bookingsByDate = new Map<string, Set<string>>();
+
+  for (const slot of slotRows) {
+    if (!slot.date || !byDate.has(slot.date)) continue;
+    if (slot.status && TREND_INACTIVE_SLOT_STATUSES.has(slot.status)) continue;
+    const bookingId = trendBookingId(slot);
+    if (!bookingId) continue;
+    if (!bookingsByDate.has(slot.date)) bookingsByDate.set(slot.date, new Set());
+    bookingsByDate.get(slot.date)?.add(bookingId);
+  }
+
+  for (const [date, ids] of bookingsByDate) {
+    const point = byDate.get(date);
+    if (point) point.bookings = ids.size;
+  }
+
+  for (const payment of paymentRows) {
+    if (payment.status !== 'paid') continue;
+    const date = timestampDate(payment.paid_at ?? payment.date_created);
+    if (!date) continue;
+    const point = byDate.get(date);
+    if (point) point.revenue += Number(payment.amount) || 0;
+  }
+
+  for (const point of points) point.revenue = Math.round(point.revenue * 100) / 100;
+  return points;
+}
+
 export function canCheckIn(booking: AdminBookingLike): boolean {
   return booking.status === 'confirmed';
 }

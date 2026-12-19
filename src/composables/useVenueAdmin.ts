@@ -20,7 +20,14 @@ import type {
   BookProof,
   BookSlot,
 } from 'src/composables/useBooking';
-import { normalizeIdArray } from 'src/utils/venueAdmin';
+import {
+  addDays,
+  normalizeIdArray,
+  venueTrendSeries,
+  type VenueTrendDay,
+  type VenueTrendPaymentLike,
+  type VenueTrendSlotLike,
+} from 'src/utils/venueAdmin';
 
 // ---------- types ----------
 export interface AdminVenue {
@@ -421,6 +428,58 @@ export async function fetchBookingsOnDate(
     typeof s.booking === 'object' && s.booking ? s.booking.id : s.booking,
   ).filter(Boolean))];
   return fetchBookingsByIds(tenantId, ids);
+}
+
+export async function fetchVenueTrends(
+  tenantId: string,
+  courtIds: string[],
+  endDate: string,
+  days = 14,
+): Promise<VenueTrendDay[]> {
+  const start = addDays(endDate, -(days - 1));
+  const queryStart = `${addDays(start, -1)}T00:00:00.000Z`;
+  const queryEnd = `${addDays(endDate, 1)}T23:59:59.999Z`;
+
+  const slotRowsPromise = courtIds.length
+    ? req<unknown>(
+        readItems('book_booking_slots', {
+          fields: ['id', 'booking.id', 'booking.status', 'date', 'status'],
+          filter: {
+            court: { _in: courtIds },
+            date: { _between: [start, endDate] },
+          },
+          limit: -1,
+        }),
+      )
+    : Promise.resolve([]);
+
+  const paymentRowsPromise = req<unknown>(
+    readItems('book_payments', {
+      fields: ['id', 'booking', 'amount', 'status', 'paid_at', 'date_created'],
+      filter: {
+        booking: { tenant: { _eq: tenantId } },
+        status: { _eq: 'paid' },
+        _or: [
+          { paid_at: { _between: [queryStart, queryEnd] } },
+          {
+            _and: [
+              { paid_at: { _null: true } },
+              { date_created: { _between: [queryStart, queryEnd] } },
+            ],
+          },
+        ],
+      },
+      limit: -1,
+    }),
+  );
+
+  const [slotResult, paymentResult] = await Promise.all([slotRowsPromise, paymentRowsPromise]);
+  return venueTrendSeries(
+    rows<VenueTrendSlotLike>(slotResult),
+    rows<VenueTrendPaymentLike>(paymentResult),
+    endDate,
+    days,
+  );
 }
 
 export async function fetchAdminBooking(id: string): Promise<AdminBooking | null> {

@@ -13,6 +13,7 @@ import {
   normalizeIdArray,
   operationsSnapshot,
   rangesOverlap,
+  venueTrendSeries,
   type AdminBookingLike,
   type AdminSlotLike,
 } from './venueAdmin';
@@ -105,6 +106,40 @@ describe('operationsSnapshot', () => {
       booking({ id: 'b2', total: 400, payments: [{ amount: 0, status: 'paid' }] }),
     ];
     expect(operationsSnapshot(rows, '2026-12-19', 14 * 60).revenueToday).toBe(250);
+  });
+});
+
+describe('venueTrendSeries', () => {
+  it('zero-fills a 14-day operating window ending on the requested date', () => {
+    const points = venueTrendSeries([], [], '2026-12-19', 14);
+    expect(points).toHaveLength(14);
+    expect(points[0]).toMatchObject({ date: '2026-12-06', bookings: 0, revenue: 0 });
+    expect(points[13]).toMatchObject({ date: '2026-12-19', bookings: 0, revenue: 0 });
+    expect(points[13].label).toBe('Dec 19');
+  });
+
+  it('counts a booking once per service date even when it has several slots', () => {
+    const points = venueTrendSeries([
+      { booking: 'b1', date: '2026-12-19', status: 'confirmed' },
+      { booking: 'b1', date: '2026-12-19', status: 'confirmed' },
+      { booking: 'b2', date: '2026-12-19', status: 'held' },
+      { booking: 'b3', date: '2026-12-19', status: 'released' },
+      { booking: 'b4', date: '2026-12-19', status: 'cancelled' },
+      { booking: { id: 'b5', status: 'cancelled' }, date: '2026-12-19', status: 'confirmed' },
+    ], [], '2026-12-19', 14);
+    expect(points[13].bookings).toBe(2);
+  });
+
+  it('sums paid revenue by payment date and ignores rows outside the window', () => {
+    const points = venueTrendSeries([], [
+      { amount: 400, status: 'paid', paid_at: '2026-12-19T10:00:00' },
+      { amount: '250.50', status: 'paid', date_created: '2026-12-18T12:00:00' },
+      { amount: 999, status: 'pending', paid_at: '2026-12-19T10:00:00' },
+      { amount: 999, status: 'paid', paid_at: '2026-12-05T10:00:00' },
+    ], '2026-12-19', 14);
+    expect(points[13].revenue).toBe(400);
+    expect(points[12].revenue).toBe(250.5);
+    expect(points.reduce((sum, point) => sum + point.revenue, 0)).toBe(650.5);
   });
 });
 

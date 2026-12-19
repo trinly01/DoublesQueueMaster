@@ -84,6 +84,13 @@
         </button>
       </div>
 
+      <ManageTrendChart
+        :points="trendPoints"
+        :loading="trendsLoading"
+        :error="trendsError"
+        @retry="retryTrends"
+      />
+
       <template v-if="paymentPreview.length">
         <div class="manage-section-label q-mb-sm">Review now</div>
         <ManageProofCard
@@ -147,10 +154,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import ManageBookingCard from 'src/components/manage/ManageBookingCard.vue';
 import ManageProofCard from 'src/components/manage/ManageProofCard.vue';
+import ManageTrendChart from 'src/components/manage/ManageTrendChart.vue';
 import {
   fetchAdminCourts,
   fetchBookingsOnDate,
   fetchVenueBookings,
+  fetchVenueTrends,
   useVenueAdmin,
   type AdminBooking,
   type AdminCourt,
@@ -162,6 +171,7 @@ import {
   minutesOf,
   operationsSnapshot,
   visibleSlots,
+  type VenueTrendDay,
 } from 'src/utils/venueAdmin';
 
 defineOptions({ name: 'ManageTodayPage' });
@@ -172,11 +182,15 @@ const today = todayStr();
 const courts = ref<AdminCourt[]>([]);
 const todaysBookings = ref<AdminBooking[]>([]);
 const paymentQueue = ref<AdminBooking[]>([]);
+const trendPoints = ref<VenueTrendDay[]>([]);
+const trendsLoading = ref(true);
+const trendsError = ref(false);
 const loading = ref(true);
 const refreshing = ref(false);
 const error = ref(false);
 const nowMinutes = ref(new Date().getHours() * 60 + new Date().getMinutes());
 let timer: number | undefined;
+let trendRequest = 0;
 
 const todayLabel = new Date().toLocaleDateString('en-PH', {
   weekday: 'long', month: 'long', day: 'numeric',
@@ -251,6 +265,27 @@ function courtDot(court: AdminCourt): string {
   return current ? '#9c27b0' : '#2e7d32';
 }
 
+async function loadTrends(tenantId: string, courtIds: string[]) {
+  const request = ++trendRequest;
+  if (!trendPoints.value.length) trendsLoading.value = true;
+  trendsError.value = false;
+  try {
+    const points = await fetchVenueTrends(tenantId, courtIds, today, 14);
+    if (request !== trendRequest) return;
+    trendPoints.value = points;
+  } catch (err) {
+    if (request !== trendRequest) return;
+    console.error('venue trends load failed', err);
+    trendsError.value = true;
+  } finally {
+    if (request === trendRequest) trendsLoading.value = false;
+  }
+}
+
+function retryTrends() {
+  void load(true);
+}
+
 async function load(background = false) {
   const tenantId = activeVenueId.value;
   if (!tenantId) return;
@@ -264,7 +299,9 @@ async function load(background = false) {
     ]);
     courts.value = courtRows;
     paymentQueue.value = pendingRows;
-    todaysBookings.value = await fetchBookingsOnDate(tenantId, courtRows.map((c) => c.id), today);
+    const courtIds = courtRows.map((c) => c.id);
+    void loadTrends(tenantId, courtIds);
+    todaysBookings.value = await fetchBookingsOnDate(tenantId, courtIds, today);
     nowMinutes.value = new Date().getHours() * 60 + new Date().getMinutes();
   } catch (err) {
     console.error('today operations load failed', err);
