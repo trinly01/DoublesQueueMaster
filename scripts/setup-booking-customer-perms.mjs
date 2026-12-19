@@ -43,7 +43,7 @@ const PERMS = [
      'payment_name', 'payment_qr',
      'timezone', 'currency', 'slot_minutes', 'min_duration', 'max_duration',
      'buffer_minutes', 'cancel_cutoff_hours', 'auto_confirm_payments',
-     'refund_policy', 'payment_timeout_minutes',
+     'refund_policy', 'payment_timeout_minutes', 'rate_windows',
      'allow_non_contiguous_slots']],
   ['book_courts', 'read', { status: { _eq: 'active' }, ...ACTIVE_VENUE },
     ['id', 'tenant', 'name', 'sport', 'surface', 'description', 'photo',

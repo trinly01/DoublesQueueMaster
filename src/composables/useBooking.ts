@@ -34,6 +34,7 @@ export interface BookTenant {
   payment_timeout_minutes: number;
   auto_confirm_payments: boolean;
   allow_non_contiguous_slots: boolean;
+  rate_windows?: unknown;
 }
 
 export interface BookCourtPhoto {
@@ -269,7 +270,7 @@ export async function fetchVenueBySlug(slug: string): Promise<BookTenant | null>
         'slot_minutes', 'min_duration', 'max_duration', 'buffer_minutes',
         'cancel_cutoff_hours', 'auto_confirm_payments',
         'refund_policy', 'payment_timeout_minutes',
-        'allow_non_contiguous_slots'],
+        'allow_non_contiguous_slots', 'rate_windows'],
       // suspended venues are returned so pages can show "temporarily
       // unavailable" instead of "not found"; pending stays hidden
       filter: { slug: { _eq: slug }, status: { _in: ['active', 'suspended'] } },

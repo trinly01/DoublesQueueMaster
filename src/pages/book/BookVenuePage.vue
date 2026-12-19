@@ -149,7 +149,7 @@
                 {{ c.description }}
               </div>
               <div class="text-subtitle2 text-weight-bold text-accent q-mt-xs">
-                ₱{{ fmt(c.price_per_hour) }}<span class="text-caption text-grey-7">/hr</span>
+                ₱{{ courtRateLabel(c) }}<span class="text-caption text-grey-7">/hr</span>
               </div>
             </div>
             <q-btn
@@ -185,6 +185,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { fetchVenueBundle, fileUrl, toHM, peso, tenantPayLabel, type BookCourt, type BookPaymentMethod } from 'src/composables/useBooking';
+import { parseRateWindows, rateRange } from 'src/utils/pricing';
 import CourtPhotoDialog from 'src/components/CourtPhotoDialog.vue';
 import ImageLightbox from 'src/components/ImageLightbox.vue';
 import { useNotify } from 'src/composables/useNotify';
@@ -237,6 +238,14 @@ const weeklyHours = computed(() => {
 
 const hm = (t: string) => { const [h, m] = t.split(':'); return parseInt(h, 10) * 60 + parseInt(m, 10); };
 const fmt = (n: number | string | null | undefined) => peso(n);
+
+const rateWindows = computed(() => parseRateWindows(bundle.value?.tenant?.rate_windows));
+// flat rate or range when time-based windows shift the price through the day
+const courtRateLabel = (c: BookCourt) => {
+  const base = Number(c.price_per_hour) || 0;
+  const r = rateRange(rateWindows.value, base);
+  return r.varies ? `${fmt(r.min)}–${fmt(r.max)}` : fmt(base);
+};
 
 onMounted(async () => {
   try {

@@ -128,6 +128,7 @@ const SPECS = [
       F('refund_policy', 'text', { group: 'g_rules', interface: 'input-multiline', note: 'Cancellation/refund terms shown to customers — e.g. "No refunds within 24h of slot" or leave empty if none' }),
       F('payment_timeout_minutes', 'integer', { ...half, group: 'g_rules', note: 'Checkout hold length before held slots release — shorter = urgency/FIFO' }, { default_value: 15 }),
       F('allow_non_contiguous_slots', 'boolean', { ...half, group: 'g_rules', interface: 'boolean', note: 'OFF = one continuous run per court per day; ON = customers may skip slots' }, { default_value: false }),
+      F('rate_windows', 'json', { group: 'g_rules', interface: 'input-code', note: 'Time-based pricing — Zyberlab-managed JSON array: [{"start":"06:00","end":"12:00","rate":150},{"start":"12:00","end":"23:00","rate":250}]. A slot is priced by its START time; first matching window wins; court price_per_hour is the fallback outside windows. Keep window boundaries aligned to the slot grid.' }),
       F('status', 'string', { ...half, group: 'g_advanced', ...sel(['pending', 'active', 'suspended']), note: 'Zyberlab controls — not tenant-editable' }),
       F('auto_confirm_payments', 'boolean', { ...half, group: 'g_advanced', interface: 'boolean', note: 'Trust mode: confirm on proof upload without review — use with care' }, { default_value: false }),
       F('settings', 'json', { group: 'g_advanced', interface: 'input-code', note: 'Future knobs — Zyberlab admin only' }),

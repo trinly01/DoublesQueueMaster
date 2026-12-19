@@ -123,15 +123,21 @@ schedule triggers.
 
 ## Tenant onboarding runbook (Zyberlab admin does this)
 
-1. Create `book_tenants` record (name, slug, GCash details, hours).
-2. Create their courts (`book_courts` rows).
-3. Create Studio user(s) → assign tenant role/policy + set
-   `book_tenant` link (Option A) or tenant role (Option B).
-4. Tenant logs into Studio → sees BOOKING nav → dashboard live.
-5. First booking test: Zyberlab admin makes a test booking → tenant
-   verifies proof → confirms loop works end-to-end.
+Scripted — `scripts/provision-venue.mjs <config.json>` creates everything in
+one pass (config shape documented in the script header; keep the file out of
+git, it carries the initial password):
 
-Target: under 30 min, mostly data entry.
+1. User account (role `book_tenant`) — reuses the email if already registered.
+2. `book_tenants` record — rules, subscription trial, optional `rate_windows`.
+3. Owner membership (`tenant_user_sync` mirrors `book_tenant`/`book_tenant_ids`).
+4. Courts with base hourly prices.
+5. Venue-wide weekly opening hours (`court=null` rows all courts inherit).
+
+Then manually: payment methods (GCash/bank/QR), venue logo/photos, refund
+policy, and a first end-to-end booking test. Staff work in `/manage`, never
+Studio; Zyberlab uses Studio only for billing fields and `rate_windows`.
+
+Target: under 10 min, mostly payment-method data entry.
 
 ## What tenants should NEVER do (guardrails)
 

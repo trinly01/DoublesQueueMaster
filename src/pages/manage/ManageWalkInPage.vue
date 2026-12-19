@@ -57,7 +57,7 @@
               :text-color="selectedCourt === court.id ? 'white' : 'blue-grey-9'"
               @click="selectedCourt = court.id"
             >
-              {{ court.name }} · ₱{{ peso(court.price_per_hour) }}/hr
+              {{ court.name }} · ₱{{ courtRateLabel(court) }}/hr
             </q-chip>
           </div>
 
@@ -174,6 +174,7 @@ import {
   type AdminVenue,
 } from 'src/composables/useVenueAdmin';
 import { useNotify } from 'src/composables/useNotify';
+import { parseRateWindows, rateRange, runPrice } from 'src/utils/pricing';
 import {
   durationLabel,
   durationOptions,
@@ -220,6 +221,12 @@ const paymentOptions = [
 ];
 
 const activeCourts = computed(() => courts.value.filter((c) => c.status === 'active'));
+const rateWindows = computed(() => parseRateWindows(venue.value?.rate_windows));
+const courtRateLabel = (court: { price_per_hour?: number | string | null }) => {
+  const base = Number(court.price_per_hour) || 0;
+  const r = rateRange(rateWindows.value, base);
+  return r.varies ? `${peso(r.min)}–${peso(r.max)}` : peso(base);
+};
 const subscriptionNotice = computed(() => venueSubscriptionNotice(venue.value));
 const newBookingsDisabled = computed(() => venueNewBookingsDisabled(venue.value));
 const selectedCourtRow = computed(() => activeCourts.value.find((c) => c.id === selectedCourt.value) ?? null);
@@ -275,9 +282,11 @@ const availabilityLabel = computed(() => {
   return `${fmtDate(selectedDate.value)} · ${fmtTimeRange(selectedStart.value, `${toHM(start + selectedDuration.value)}:00`)} is available`;
 });
 
-const estimatedAmount = computed(() =>
-  (Number(selectedCourtRow.value?.price_per_hour) || 0) * (selectedDuration.value / 60),
-);
+const estimatedAmount = computed(() => {
+  const base = Number(selectedCourtRow.value?.price_per_hour) || 0;
+  if (!selectedStart.value) return base * (selectedDuration.value / 60);
+  return runPrice(rateWindows.value, base, minutesOf(selectedStart.value), selectedDuration.value, slotStep.value);
+});
 
 const summaryLine = computed(() => {
   if (!selectedStart.value) return 'Choose a time above';

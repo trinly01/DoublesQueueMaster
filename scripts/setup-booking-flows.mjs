@@ -140,7 +140,14 @@ const FLOWS = [
                               AND t.status IS NOT DISTINCT FROM 'active'
                              THEN now() + make_interval(mins => GREATEST(COALESCE(t.payment_timeout_minutes, 15), 1))
                              ELSE s.held_until END,
-           price = COALESCE(s.price, ROUND(c.price_per_hour * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2))
+           price = COALESCE(s.price, ROUND(COALESCE((
+             SELECT (w.val->>'rate')::numeric
+             FROM jsonb_array_elements(
+               CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+             ) WITH ORDINALITY AS w(val, ord)
+             WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+             ORDER BY w.ord LIMIT 1
+           ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2))
          FROM book_bookings b, book_courts c, book_tenants t
          WHERE s.id = ? AND b.id = s.booking AND c.id = s.court AND t.id = c.tenant`,
         [T('normalize.itemId')]) },
@@ -241,12 +248,26 @@ const FLOWS = [
       { name: 'recompute', key: 'recompute', type: 'likha_sql', options: sql(
         `UPDATE book_bookings b SET
            subtotal = COALESCE((SELECT SUM(COALESCE(s.price,
-               ROUND(c.price_per_hour * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
-             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court
+               ROUND(COALESCE((
+                 SELECT (w.val->>'rate')::numeric
+                 FROM jsonb_array_elements(
+                   CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+                 ) WITH ORDINALITY AS w(val, ord)
+                 WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+                 ORDER BY w.ord LIMIT 1
+               ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
+             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant
              WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0),
            total = COALESCE((SELECT SUM(COALESCE(s.price,
-               ROUND(c.price_per_hour * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
-             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court
+               ROUND(COALESCE((
+                 SELECT (w.val->>'rate')::numeric
+                 FROM jsonb_array_elements(
+                   CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+                 ) WITH ORDINALITY AS w(val, ord)
+                 WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+                 ORDER BY w.ord LIMIT 1
+               ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
+             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant
              WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0)
              + COALESCE(b.platform_fee, 0)
          WHERE b.id = (SELECT booking FROM book_booking_slots WHERE id = ?)`,

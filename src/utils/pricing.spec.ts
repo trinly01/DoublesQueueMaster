@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cellPrice, hmToMinutes, hourlyRateAtMinute, parseRateWindows, rateRange, runPrice,
+} from './pricing';
+
+const WINDOWS = [
+  { start: '06:00', end: '12:00', rate: 150 },
+  { start: '12:00', end: '23:00', rate: 250 },
+];
+
+describe('parseRateWindows', () => {
+  it('parses a valid window array and keeps order', () => {
+    expect(parseRateWindows(WINDOWS)).toEqual(WINDOWS);
+  });
+
+  it('drops malformed entries instead of throwing', () => {
+    expect(parseRateWindows([
+      ...WINDOWS,
+      { start: 'x', end: '12:00', rate: 100 },
+      { start: '10:00', end: '09:00', rate: 100 },
+      { start: '10:00', end: '11:00', rate: -5 },
+      { start: '10:00', end: '11:00' },
+      'junk',
+      null,
+    ])).toEqual(WINDOWS);
+  });
+
+  it('returns empty for non-array input', () => {
+    expect(parseRateWindows(null)).toEqual([]);
+    expect(parseRateWindows(undefined)).toEqual([]);
+    expect(parseRateWindows('06:00')).toEqual([]);
+    expect(parseRateWindows({ start: '06:00' })).toEqual([]);
+  });
+
+  it('accepts HH:MM:SS times', () => {
+    expect(parseRateWindows([{ start: '06:00:00', end: '12:00:00', rate: 150 }])).toHaveLength(1);
+  });
+});
+
+describe('hourlyRateAtMinute', () => {
+  it('uses the window containing the start minute', () => {
+    expect(hourlyRateAtMinute(WINDOWS, 150, 6 * 60)).toBe(150);
+    expect(hourlyRateAtMinute(WINDOWS, 150, 11 * 60 + 59)).toBe(150);
+    expect(hourlyRateAtMinute(WINDOWS, 150, 12 * 60)).toBe(250);
+    expect(hourlyRateAtMinute(WINDOWS, 150, 22 * 60)).toBe(250);
+  });
+
+  it('falls back to the base rate outside windows', () => {
+    expect(hourlyRateAtMinute(WINDOWS, 150, 5 * 60)).toBe(150);
+    expect(hourlyRateAtMinute(WINDOWS, 400, 23 * 60)).toBe(400);
+  });
+
+  it('first matching window wins when windows overlap', () => {
+    const overlap = [
+      { start: '12:00', end: '18:00', rate: 250 },
+      { start: '12:00', end: '23:00', rate: 300 },
+    ];
+    expect(hourlyRateAtMinute(overlap, 150, 13 * 60)).toBe(250);
+  });
+});
+
+describe('cellPrice / runPrice', () => {
+  it('prices a one-hour cell by its start time', () => {
+    expect(cellPrice(WINDOWS, 150, 11 * 60, 60)).toBe(150);
+    expect(cellPrice(WINDOWS, 150, 12 * 60, 60)).toBe(250);
+  });
+
+  it('prorates partial cells', () => {
+    expect(cellPrice(WINDOWS, 150, 12 * 60, 30)).toBe(125);
+  });
+
+  it('a run crossing the noon boundary mixes rates', () => {
+    // 11:00–13:00 → 1h @150 + 1h @250
+    expect(runPrice(WINDOWS, 150, 11 * 60, 120, 60)).toBe(400);
+  });
+
+  it('a flat-rate venue prices runs linearly', () => {
+    expect(runPrice([], 400, 11 * 60, 180, 60)).toBe(1200);
+  });
+});
+
+describe('rateRange', () => {
+  it('reports a varying range when windows differ from base', () => {
+    expect(rateRange(WINDOWS, 150)).toEqual({ min: 150, max: 250, varies: true });
+  });
+
+  it('reports a flat rate without windows', () => {
+    expect(rateRange([], 400)).toEqual({ min: 400, max: 400, varies: false });
+  });
+});
+
+describe('hmToMinutes', () => {
+  it('parses HH:MM and rejects out-of-range values', () => {
+    expect(hmToMinutes('06:30')).toBe(390);
+    expect(hmToMinutes('12:00:00')).toBe(720);
+    expect(hmToMinutes('24:00')).toBeNull();
+    expect(hmToMinutes('x')).toBeNull();
+    expect(hmToMinutes(null)).toBeNull();
+  });
+});

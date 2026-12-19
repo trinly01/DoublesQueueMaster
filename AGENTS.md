@@ -26,3 +26,10 @@
 - `src/composables/useCloudSync.ts` — realtime WS (50ms max-lastModified coalescer), 20s staleness poll, CAS push (`date_updated` precondition), reset-advantage detection. **Reset contract: `.devin/handoffs/reset-detection-contract.md` — do not bypass collection-granular reset adoption.**
 - `src/utils/perfTelemetry.ts` — `perfMeasure(name, fn)` marks + `observeLongTasks()`/`drainLongTasks()` for jank investigation.
 - Perf work tracked in `UI_PERF_FIX_PLAN.md` / `UI_PERF_AUDIT.md`; reset saga in `RESET_DECISION.md`.
+
+## Booking backend (Directus) operations
+
+- **`BOOKING_ADMIN_TOKEN` in `.env` is stale (401)** — use the `DINK_TOKEN` static token instead, WITH a Bearer prefix: `export BOOKING_ADMIN_TOKEN="Bearer $DINK_TOKEN"` before running `scripts/setup-booking-*.mjs` (they send the env value raw as the Authorization header). Directus session JWTs embed the user's role — role changes need a re-login to take effect.
+- **New user accounts created via API get their role reset to `Player`** by a backend registration hook — re-assert the `book_tenant` role AFTER provisioning ( `scripts/provision-venue.mjs` does this and verifies).
+- Venue onboarding is scripted: `node scripts/provision-venue.mjs <config.json>` (config shape in the script header; never commit config files — they carry the initial password).
+- Time-based pricing: `book_tenants.rate_windows` JSON (Zyberlab-managed), slot priced by START time, first matching window wins, `court.price_per_hour` is the fallback. Server-side in `slot_init`/`booking_totals` SQL; estimates mirror it via `src/utils/pricing.ts`. After changing flows re-export `backend_schema_flows/flow-manager.json` (GET /flows?limit=-1&fields=*,operations.*).

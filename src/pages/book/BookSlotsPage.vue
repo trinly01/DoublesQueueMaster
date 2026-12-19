@@ -72,7 +72,7 @@
             <span class="court-body">
               <span class="court-name">{{ c.name }}</span>
               <span v-if="courtSub(c)" class="court-sub">{{ courtSub(c) }}</span>
-              <span class="court-price">₱{{ fmt(c.price_per_hour) }}/hr</span>
+              <span class="court-price">₱{{ courtRateLabel(c) }}/hr</span>
             </span>
           </button>
         </HScroll>
@@ -167,6 +167,7 @@ import {
   fetchVenueBundle, fetchDaySlots, closureBlocks, hoursFor, peso, fileUrl,
   setDraft, draftSlots, type BookSlot, type BookCourt, type DraftSlot,
 } from 'src/composables/useBooking';
+import { cellPrice, hourlyRateAtMinute, parseRateWindows, rateRange } from 'src/utils/pricing';
 import HScroll from 'src/components/HScroll.vue';
 import CourtPhotoDialog from 'src/components/CourtPhotoDialog.vue';
 import { useNotify } from 'src/composables/useNotify';
@@ -205,12 +206,20 @@ const minDur = computed(() => tenant.value?.min_duration || 60);
 const maxDur = computed(() => tenant.value?.max_duration || 1440);
 // venue rule: consecutive slots only unless the tenant explicitly allows gaps
 const contiguousOnly = computed(() => bundle.value?.tenant?.allow_non_contiguous_slots !== true);
+const rateWindows = computed(() => parseRateWindows(bundle.value?.tenant?.rate_windows));
 
 const durLabel = (mins: number) => (mins >= 60 ? `${mins / 60}h` : `${mins}m`);
 
 // one-line hint so customers can tell courts apart while picking
 const courtSub = (c: BookCourt) =>
   [c.surface, (c.description ?? '').split('\n')[0]].filter(Boolean).join(' · ');
+
+// flat rate or range when time-based windows shift the price through the day
+const courtRateLabel = (c: BookCourt) => {
+  const base = Number(c.price_per_hour) || 0;
+  const r = rateRange(rateWindows.value, base);
+  return r.varies ? `${fmt(r.min)}–${fmt(r.max)}` : fmt(base);
+};
 
 const hoursLabel = computed(() => {
   const w = windowInfo.value;
@@ -249,7 +258,7 @@ const gridCells = computed<Cell[]>(() => {
   for (let s = w.open; s + slotStep.value <= w.close; s += slotStep.value) {
     const e = s + slotStep.value;
     const label = `${toHM2(s)}–${toHM2(e)}`;
-    const price = Number(court.price_per_hour ?? 0) * (slotStep.value / 60);
+    const price = cellPrice(rateWindows.value, Number(court.price_per_hour ?? 0) || 0, s, slotStep.value);
     let state: Cell['state'] = 'free';
     // slot start already in the past?
     if (nowMins.value >= 0 && s <= nowMins.value) state = 'occupied';
@@ -291,7 +300,7 @@ function toggleSlot(cell: Cell) {
   draftSlots.value.push({
     court: court.id, courtName: court.name, date: selectedDate.value,
     start: toHM2(cell.start), end: toHM2(cell.end),
-    pricePerHour: Number(court.price_per_hour) || undefined,
+    pricePerHour: hourlyRateAtMinute(rateWindows.value, Number(court.price_per_hour) || 0, cell.start) || undefined,
   });
 }
 
@@ -325,7 +334,7 @@ function handleRangePick(cell: Cell) {
     commit([{
       court: courtId, courtName: court0.name, date,
       start: toHM2(cell.start), end: toHM2(cell.start + slotStep.value),
-      pricePerHour: Number(court0.price_per_hour) || undefined,
+      pricePerHour: hourlyRateAtMinute(rateWindows.value, Number(court0.price_per_hour) || 0, cell.start) || undefined,
     }]);
     return;
   }
@@ -348,7 +357,7 @@ function handleRangePick(cell: Cell) {
   // (unavailable inventory can't be booked anyway — free cells are never skipped)
   const cellMap = new Map(gridCells.value.map((c) => [c.start, c]));
   const court = bundle.value!.courts.find((c) => c.id === courtId)!;
-  const price = Number(court.price_per_hour) || 0;
+  const baseRate = Number(court.price_per_hour) || 0;
   const slots: DraftSlot[] = [];
   let skipped = 0;
   for (let t = lo; t + slotStep.value <= hi; t += slotStep.value) {
@@ -357,7 +366,7 @@ function handleRangePick(cell: Cell) {
     slots.push({
       court: courtId, courtName: court.name, date,
       start: toHM2(t), end: toHM2(t + slotStep.value),
-      pricePerHour: price || undefined,
+      pricePerHour: hourlyRateAtMinute(rateWindows.value, baseRate, t) || undefined,
     });
   }
   if (!slots.length) {
