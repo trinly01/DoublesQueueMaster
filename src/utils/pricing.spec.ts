@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cellPrice, hmToMinutes, hourlyRateAtMinute, parseRateWindows, rateRange, runPrice,
+  cellPrice,
+  hmToMinutes,
+  hourlyRateAtMinute,
+  minutesToHm,
+  parseRateWindows,
+  rateRange,
+  runPrice,
+  sortRateWindows,
+  validateRateWindows,
 } from './pricing';
 
 const WINDOWS = [
@@ -96,5 +104,60 @@ describe('hmToMinutes', () => {
     expect(hmToMinutes('24:00')).toBeNull();
     expect(hmToMinutes('x')).toBeNull();
     expect(hmToMinutes(null)).toBeNull();
+  });
+});
+
+describe('validateRateWindows', () => {
+  it('accepts a valid non-overlapping day split', () => {
+    expect(validateRateWindows([
+      { start: '06:00', end: '12:00', rate: 150 },
+      { start: '12:00', end: '23:00', rate: 250 },
+    ])).toBe('');
+  });
+
+  it('accepts an empty window list (flat pricing)', () => {
+    expect(validateRateWindows([])).toBe('');
+  });
+
+  it('rejects end before start', () => {
+    expect(validateRateWindows([{ start: '12:00', end: '06:00', rate: 150 }])).toMatch(/after the start/);
+  });
+
+  it('rejects negative rates', () => {
+    expect(validateRateWindows([{ start: '06:00', end: '12:00', rate: -1 }])).toMatch(/zero or more/);
+  });
+
+  it('rejects overlapping windows regardless of input order', () => {
+    expect(validateRateWindows([
+      { start: '12:00', end: '18:00', rate: 250 },
+      { start: '06:00', end: '13:00', rate: 150 },
+    ])).toMatch(/overlap/);
+  });
+
+  it('allows touching boundaries (end equals next start)', () => {
+    expect(validateRateWindows([
+      { start: '06:00', end: '12:00', rate: 150 },
+      { start: '12:00', end: '18:00', rate: 250 },
+    ])).toBe('');
+  });
+});
+
+describe('sortRateWindows', () => {
+  it('orders by start time without mutating the input', () => {
+    const input = [
+      { start: '12:00', end: '18:00', rate: 250 },
+      { start: '06:00', end: '12:00', rate: 150 },
+    ];
+    const sorted = sortRateWindows(input);
+    expect(sorted[0].start).toBe('06:00');
+    expect(input[0].start).toBe('12:00');
+  });
+});
+
+describe('minutesToHm', () => {
+  it('round-trips with hmToMinutes', () => {
+    for (const m of [0, 360, 720, 1350, 1430]) {
+      expect(hmToMinutes(minutesToHm(m))).toBe(m);
+    }
   });
 });

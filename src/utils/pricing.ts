@@ -90,3 +90,40 @@ export function rateRange(windows: RateWindow[], baseRate: number): { min: numbe
   const max = Math.max(...rates);
   return { min, max, varies: min !== max };
 }
+
+// ---------- staff-console editor helpers ----------
+
+export function minutesToHm(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** Windows ordered by start time — keeps the server "first match wins" rule obvious. */
+export function sortRateWindows(windows: RateWindow[]): RateWindow[] {
+  return [...windows].sort((a, b) => (hmToMinutes(a.start) ?? 0) - (hmToMinutes(b.start) ?? 0));
+}
+
+/**
+ * Editor validation — returns a human-readable problem or ''. Malformed rows
+ * and overlaps are hard errors: overlaps silently shadow under first-match-wins,
+ * which is never what the person editing intended.
+ */
+export function validateRateWindows(windows: RateWindow[]): string {
+  for (const [i, w] of windows.entries()) {
+    const start = hmToMinutes(w.start);
+    const end = hmToMinutes(w.end);
+    if (start == null || end == null) return `Window ${i + 1}: choose start and end times.`;
+    if (end <= start) return `Window ${i + 1}: end time must be after the start time.`;
+    if (!Number.isFinite(w.rate) || w.rate < 0) return `Window ${i + 1}: rate must be zero or more.`;
+  }
+  const sorted = sortRateWindows(windows);
+  for (let i = 1; i < sorted.length; i++) {
+    const prevEnd = hmToMinutes(sorted[i - 1].end) ?? 0;
+    const start = hmToMinutes(sorted[i].start) ?? 0;
+    if (start < prevEnd) {
+      return 'Windows overlap — each time of day can only have one rate.';
+    }
+  }
+  return '';
+}

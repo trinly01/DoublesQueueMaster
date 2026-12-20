@@ -38,7 +38,12 @@
             :options="statusOptions"
             hint="Maintenance hides booking but keeps history"
           />
-          <q-input v-model.number="price" filled dense type="number" min="0" step="0.01" prefix="₱" label="Price per hour *" />
+          <div>
+            <q-input v-model.number="price" filled dense type="number" min="0" step="0.01" prefix="₱" label="Price per hour *" />
+            <div class="text-caption text-grey-6 q-mt-xs">
+              Standard rate. Time-of-day rates (peak/off-peak) are in Settings → Pricing.
+            </div>
+          </div>
           <q-input v-model.number="sortOrder" filled dense type="number" min="0" label="Display order" />
           <q-input v-model="description" filled dense type="textarea" autogrow label="Description" class="span-2" />
         </div>

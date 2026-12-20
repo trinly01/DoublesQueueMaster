@@ -135,7 +135,7 @@ git, it carries the initial password):
 
 Then manually: payment methods (GCash/bank/QR), venue logo/photos, refund
 policy, and a first end-to-end booking test. Staff work in `/manage`, never
-Studio; Zyberlab uses Studio only for billing fields and `rate_windows`.
+Studio; time-based pricing is owner/manager-editable in the console (Settings → Pricing) — Zyberlab uses Studio only for billing fields.
 
 Target: under 10 min, mostly payment-method data entry.
 
