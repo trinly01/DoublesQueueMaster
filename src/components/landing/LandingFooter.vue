@@ -13,8 +13,10 @@
       <div class="row q-gutter-md">
         <q-btn flat dense no-caps label="Login" @click="goLogin" />
         <q-btn flat dense no-caps label="Open Play" @click="goOpenPlay" />
+        <q-btn flat dense no-caps label="Book a Court" @click="goBook" />
       </div>
       <div class="col-12 row q-gutter-x-md justify-center seo-links">
+        <a href="/pickleball-court-booking.html">Court Booking</a>
         <a href="/pickleball-queue-app.html">Queue App</a>
         <a href="/open-play-rotation.html">Open Play Rotation</a>
         <a href="/pickleball-matchmaking.html">Matchmaking</a>
@@ -40,6 +42,7 @@ const router = useRouter();
 const currentYear = new Date().getFullYear();
 const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
+const goBook = () => router.push('/book/venues');
 </script>
 
 <style lang="scss" scoped>

@@ -5,7 +5,7 @@
         Make open play fun again.
       </h2>
       <p class="text-body1 text-grey-2 q-mb-lg">
-        Free for players. Set up your club in minutes.
+        Free for players. Open play for clubs, court booking for venues — set up in minutes.
       </p>
       <div class="row q-gutter-md justify-center items-center">
         <q-btn
@@ -17,7 +17,7 @@
           text-color="accent"
           icon-right="arrow_forward"
           label="Start free"
-          @click="goLogin"
+          @click="goRegister"
         />
         <q-btn
           outline
@@ -25,7 +25,7 @@
           no-caps
           size="lg"
           color="white"
-          label="Try it now"
+          label="Play open play — free"
           @click="goOpenPlay"
         />
       </div>
@@ -40,7 +40,7 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const goLogin = () => router.push('/login');
+const goRegister = () => router.push('/register');
 const goOpenPlay = () => router.push('/openplay');
 </script>
 

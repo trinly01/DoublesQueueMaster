@@ -1,0 +1,1 @@
+var e=`/assets/dupr-logo-DfLHU2bb.png`;export{e as t};

@@ -2,8 +2,8 @@
   <section class="section">
     <div class="container">
       <div class="text-center q-mb-xl">
-        <h2 class="section-title">Rating &amp; Matchmaking FAQs</h2>
-        <p class="section-subtitle">How DinkMatch builds fair games.</p>
+        <h2 class="section-title">FAQs</h2>
+        <p class="section-subtitle">Fair games, honest ratings, and courts you can actually book.</p>
       </div>
       <div class="row justify-center">
         <div class="col-12 col-md-8">
@@ -89,9 +89,24 @@ const faqs = [
       <p><strong>Cannot:</strong> add players, generate matches, or manage matches</p>`,
   },
   {
+    question: 'How do I book a court online?',
+    answer:
+      'Open the venue’s DinkMatch link, pick a date, court, and time — every slot shows its exact price. Pay with GCash or bank transfer, snap your receipt, upload. The venue confirms within minutes. You can browse availability without an account; booking itself takes seconds.',
+  },
+  {
+    question: 'Can venues charge different rates at different times?',
+    answer:
+      'Yes — each court can have time-based rate windows. Cheaper morning hours when no lights are needed, prime-time evening rates, whatever fits the venue. Times outside the windows use the court’s standard rate, and a booking crossing a boundary simply mixes the two rates. Staff edit it all visually — no technical skills needed.',
+  },
+  {
+    question: 'What do venues get besides bookings?',
+    answer:
+      'A full front-desk console: walk-in booking entry on the same grid (no double-bookings, ever), payment verification with receipt photos, closures and maintenance blocks, opening hours per court, staff roles for owner/manager/front-desk, and customer self-service — players see their bookings, receipts, and cancellation windows themselves.',
+  },
+  {
     question: 'Is this connected to DUPR?',
     answer:
-      'Yes — DinkMatch integrates with DUPR. Connect your DUPR account from your profile to see your official singles/doubles ratings in-app, and clubs can report completed matches straight to DUPR — no CSV needed. A DUPR-ready CSV export is also available for bulk upload, and admins can run DUPR+ sessions where queue check-in requires a DUPR subscription.',
+      'Yes — DinkMatch is an official DUPR partner. Connect your DUPR account from your profile to see your official singles/doubles ratings in-app, and clubs can report completed matches straight to DUPR — no CSV needed. A DUPR-ready CSV export is also available for bulk upload, and admins can run DUPR+ sessions where queue check-in requires a DUPR subscription.',
   },
 ];
 </script>

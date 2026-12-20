@@ -15,7 +15,7 @@
               <div class="audience-icon">
                 <q-icon name="manage_accounts" size="26px" color="white" />
               </div>
-              <div class="text-h6 text-weight-bold">For organizers</div>
+              <div class="text-h6 text-weight-bold">For organizers &amp; venues</div>
             </div>
             <ul class="audience-list text-grey-7">
               <li v-for="point in organizerPoints" :key="point">{{ point }}</li>
@@ -25,7 +25,7 @@
               rounded
               no-caps
               color="accent"
-              label="Run your club"
+              label="Start free"
               @click="goRegister"
             />
           </q-card>
@@ -46,8 +46,8 @@
               rounded
               no-caps
               color="accent"
-              label="Find your game"
-              @click="goRegister"
+              label="Play open play — free"
+              @click="goOpenPlay"
             />
           </q-card>
         </div>
@@ -61,16 +61,19 @@ import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const goRegister = () => router.push('/register');
+const goOpenPlay = () => router.push('/openplay');
 
 const organizerPoints = [
   'Spend more time playing, less time managing the rack.',
   'One tap makes fair games and gives out courts.',
+  'Take court bookings online — flexible rates, GCash payments, walk-ins in one grid.',
   'People stay longer and keep coming back.',
-  'Send matches to a DUPR-ready file in one go.',
+  'Send matches straight to DUPR — official partner integration.',
 ];
 
 const playerPoints = [
   'Get a real game every time you play.',
+  'Book a court online in seconds — exact prices before you tap.',
   'Fair waiting — the less you have played, the sooner you go.',
   'See your rating, partners, rivals, and close games.',
   'Just play. No awkward stuff.',

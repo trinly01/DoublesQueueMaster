@@ -6,9 +6,11 @@
     <LandingPaddleStack />
     <LandingSolution />
     <LandingHowItWorks />
+    <LandingBooking />
     <LandingAudience />
     <LandingModes />
     <LandingFeatures />
+    <LandingDupr />
     <LandingFAQ />
     <LandingCTA />
     <LandingFooter />
@@ -25,6 +27,8 @@ import LandingModes from 'src/components/landing/LandingModes.vue';
 import LandingAudience from 'src/components/landing/LandingAudience.vue';
 import LandingFeatures from 'src/components/landing/LandingFeatures.vue';
 import LandingHowItWorks from 'src/components/landing/LandingHowItWorks.vue';
+import LandingBooking from 'src/components/landing/LandingBooking.vue';
+import LandingDupr from 'src/components/landing/LandingDupr.vue';
 import LandingFAQ from 'src/components/landing/LandingFAQ.vue';
 import LandingCTA from 'src/components/landing/LandingCTA.vue';
 import LandingFooter from 'src/components/landing/LandingFooter.vue';

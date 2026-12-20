@@ -22,9 +22,9 @@
             no-caps
             size="lg"
             color="accent"
-            icon-right="arrow_forward"
-            label="Start free"
-            @click="goLogin"
+            icon="bolt"
+            label="Play open play — free"
+            @click="goOpenPlay"
           />
           <q-btn
             outline
@@ -32,8 +32,9 @@
             no-caps
             size="lg"
             color="white"
-            label="Login"
-            @click="goLogin"
+            icon="event_available"
+            label="Book a court"
+            @click="goBook"
           />
         </div>
         <div class="row q-gutter-sm q-mt-md items-center hero-secondary-links">
@@ -42,9 +43,9 @@
             no-caps
             color="white"
             class="try-link"
-            icon="bolt"
-            label="Try it now — no sign up"
-            @click="goOpenPlay"
+            icon="emoji_people"
+            label="Clubs & venues — start free"
+            @click="goRegister"
           />
           <q-btn
             flat
@@ -56,7 +57,7 @@
             @click="goVenueStaff"
           />
         </div>
-        <p class="hero-trust q-mt-md">No walking paddles. Just fair games.</p>
+        <p class="hero-trust q-mt-md">No walking paddles. Just fair games.<br />Plus court booking for venues — flexible rates, GCash payments, zero phone calls.</p>
       </div>
       <div class="col-12 col-md-5 flex flex-center hero-visual">
         <div class="paddle-ball">
@@ -72,9 +73,10 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
 const goVenueStaff = () => router.push('/manage/today');
+const goRegister = () => router.push('/register');
+const goBook = () => router.push('/book/venues');
 </script>
 
 <style lang="scss" scoped>
