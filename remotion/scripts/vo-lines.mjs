@@ -195,4 +195,47 @@ export const LINES = {
     text: "Book your next game at dinkmatch dot club slash book.",
     voice: "en-US-AndrewMultilingualNeural",
   },
+
+  pg_easy: {
+    text: "Booking is easy. Pick your court and time. Pay with GCash. Then just show up and play.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_openplay: {
+    text: "Open play, too — smart queues, fair rotations, zero politics.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_cta: {
+    text: "Book your courts now — dinkmatch dot club. See you on court.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+
+  // PaddleGround partnership (scenes at 0 / 110 / 210 / 300 / 390 / 480 / 590)
+  pg_hook: {
+    text: "Paddle Ground San Fabian is now on DinkMatch.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_now: {
+    text: "You can now book your courts online — and it is very easy.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_pick: {
+    text: "Step one — pick your court and time.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_pay: {
+    text: "Step two — pay with GCash.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_play: {
+    text: "Step three — show up and play.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_openplay: {
+    text: "Open play too — fair rotations, zero politics.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
+  pg_cta: {
+    text: "Book your courts now — dinkmatch dot club. See you on court.",
+    voice: "en-US-AndrewMultilingualNeural",
+  },
 };

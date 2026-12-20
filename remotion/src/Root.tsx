@@ -11,6 +11,7 @@ import { ModesAd } from "./ads/ModesAd";
 import { BookGuideAd } from "./ads/BookGuideAd";
 import { VenueAd } from "./ads/VenueAd";
 import { BookTeaserAd } from "./ads/BookTeaserAd";
+import { PaddleGroundAd } from "./ads/PaddleGroundAd";
 
 const GUIDE_DURATION = 735;
 /** 22s — the Natural-voice VO needs more room than the 18s template. */
@@ -23,6 +24,8 @@ const BOOK_SHORT_DURATION = 585;
 /** Venue pitch ≈18.5s, teaser ≈14s. */
 const VENUE_DURATION = 735;
 const TEASER_DURATION = 420;
+/** PaddleGround partnership ≈24s — reveal + 3 easy steps + open play + outro. */
+const PG_DURATION = 720;
 
 /** Remotion's loose component signature — AdProps has required keys. */
 type AdComp = React.FC<Record<string, unknown>>;
@@ -36,6 +39,7 @@ const Modes = ModesAd as unknown as AdComp;
 const BookGuide = BookGuideAd as unknown as AdComp;
 const Venue = VenueAd as unknown as AdComp;
 const BookTeaser = BookTeaserAd as unknown as AdComp;
+const PaddleGround = PaddleGroundAd as unknown as AdComp;
 
 /**
  * Compositions are registered literally (not in a loop) so Remotion Studio can
@@ -336,6 +340,33 @@ export const RemotionRoot: React.FC = () => (
       id="BookTeaser-16x9"
       component={BookTeaser}
       durationInFrames={TEASER_DURATION}
+      fps={AD_FPS}
+      width={AD_DIMS["16:9"].width}
+      height={AD_DIMS["16:9"].height}
+      defaultProps={{ aspect: "16:9" }}
+    />
+    <Composition
+      id="PaddleGround-9x16"
+      component={PaddleGround}
+      durationInFrames={PG_DURATION}
+      fps={AD_FPS}
+      width={AD_DIMS["9:16"].width}
+      height={AD_DIMS["9:16"].height}
+      defaultProps={{ aspect: "9:16" }}
+    />
+    <Composition
+      id="PaddleGround-1x1"
+      component={PaddleGround}
+      durationInFrames={PG_DURATION}
+      fps={AD_FPS}
+      width={AD_DIMS["1:1"].width}
+      height={AD_DIMS["1:1"].height}
+      defaultProps={{ aspect: "1:1" }}
+    />
+    <Composition
+      id="PaddleGround-16x9"
+      component={PaddleGround}
+      durationInFrames={PG_DURATION}
       fps={AD_FPS}
       width={AD_DIMS["16:9"].width}
       height={AD_DIMS["16:9"].height}
