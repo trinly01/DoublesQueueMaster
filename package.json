@@ -12,7 +12,7 @@
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "dev": "quasar dev",
-    "build": "quasar build -m pwa",
+    "build": "quasar build -m pwa && node scripts/postbuild-spa-404.mjs",
     "build:aab": "cd android-twa && node build-bubblewrap.cjs"
   },
   "dependencies": {

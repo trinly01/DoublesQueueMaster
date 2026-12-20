@@ -714,7 +714,7 @@ function bookingEvents(booking: BookBookingDetail, names: Map<string, string>): 
   const tz = booking.tenant?.timezone || 'Asia/Manila';
   const venue = booking.tenant?.name ?? 'the venue';
   const addr = booking.tenant?.address || venue;
-  const url = `https://dinkmatch.club/#/book/booking/${booking.id}`;
+  const url = `https://dinkmatch.club/book/booking/${booking.id}`;
   const groups = new Map<string, BookSlot[]>();
   for (const s of booking.slots ?? []) {
     if (s.status === 'cancelled') continue;

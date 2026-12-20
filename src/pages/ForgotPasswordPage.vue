@@ -130,7 +130,7 @@ const isEmailValid = computed(() => emailRegex.test(email.value.trim()));
 const onSubmit = async () => {
   loading.value = true;
   try {
-    const resetUrl = `${window.location.origin}/#/reset-password`;
+    const resetUrl = `${window.location.origin}/reset-password`;
     await likhaClient.request(passwordRequest(email.value.trim(), resetUrl));
     emailSent.value = true;
   } catch (err) {

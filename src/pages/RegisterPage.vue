@@ -191,7 +191,7 @@ const route = useRoute();
 const onSubmit = async () => {
   loading.value = true;
   try {
-    const verificationUrl = `${window.location.origin}/#/login`;
+    const verificationUrl = `${window.location.origin}/login`;
 
     await likhaClient.request(
       registerUser(email.value, password.value, {

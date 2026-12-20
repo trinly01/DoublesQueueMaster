@@ -34,6 +34,40 @@ export default route(function (/* { store, ssrContext } */) {
     history: createHistory(process.env.VUE_ROUTER_BASE),
   });
 
+  // Legacy deep-link compatibility — client-side redirect, no page reload.
+  // Links shared before the move from hash routing (#/path) to clean paths
+  // must keep working, and reload-based redirects can ping-pong against
+  // older service-worker-cached app versions. Runs before every other guard.
+  Router.beforeEach((to, from, next) => {
+    // 1. hash-routed links: /#/book/v/x?foo=1 arrives as path '/' + hash
+    if (to.hash.startsWith('#/')) {
+      const body = to.hash.slice(1); // "/book/v/x?foo=1"
+      const qIndex = body.indexOf('?');
+      const path = qIndex >= 0 ? body.slice(0, qIndex) : body;
+      const hashQuery = qIndex >= 0 ? body.slice(qIndex + 1) : '';
+      const query: Record<string, string> = {};
+      for (const [k, v] of Object.entries(to.query)) {
+        if (typeof v === 'string') query[k] = v;
+      }
+      for (const [k, v] of new URLSearchParams(hashQuery)) {
+        if (!(k in query)) query[k] = v;
+      }
+      next({ path, query, replace: true });
+      return;
+    }
+    // 2. ?r=/path deep links (shared club/venue links before clean URLs)
+    const r = to.query.r;
+    if (typeof r === 'string' && r.startsWith('/')) {
+      const query: Record<string, string> = {};
+      for (const [k, v] of Object.entries(to.query)) {
+        if (k !== 'r' && typeof v === 'string') query[k] = v;
+      }
+      next({ path: r, query, replace: true });
+      return;
+    }
+    next();
+  });
+
   Router.beforeEach((to, from, next) => {
     const hasSession = isAuthenticated();
 

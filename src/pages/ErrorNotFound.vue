@@ -26,6 +26,6 @@ defineOptions({
 });
 
 const goHome = () => {
-  window.location.replace(window.location.origin + '/#/');
+  window.location.replace(window.location.origin + '/');
 };
 </script>

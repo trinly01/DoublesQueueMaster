@@ -1,16 +1,182 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>DinkMatch - Queueing (Open Play)</title>
-  <script>
-    // SPA fallback for GitHub Pages
-    // Redirects any 404 path back to index.html as a hash route so the SPA can handle it
-    var l = window.location;
-    var path = l.pathname.slice(1); // remove leading /
-    var newUrl = l.origin + '/#' + (path ? '/' + path : '') + l.search + l.hash;
-    l.replace(newUrl);
-  </script>
-</head>
-<body></body>
-</html>
+<!doctype html><html><head><title>DinkMatch — Pickleball Open Play Queue & Matchmaking App</title><meta charset=utf-8><meta name=description content="Fair queue, smart matchmaking, rotating partners, club ratings, leaderboards, and DUPR integration for pickleball open play — the app that replaces the paddle rack."><meta name=robots content="index, follow"><link rel=canonical href=https://dinkmatch.club/ ><script type=application/ld+json>{
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "DinkMatch",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Web",
+        "url": "https://dinkmatch.club",
+        "description": "Fair queue, smart matchmaking, rotating partners, club ratings, leaderboards, and DUPR integration for pickleball open play — the app that replaces the paddle rack.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "featureList": "Fair queue, skill-balanced matchmaking, fixed duos, avoid-player lists, rotating partners, club ratings, leaderboards, best-duo analysis, DUPR integration with direct match submission and CSV export, multi-admin sync"
+      }</script><script type=application/ld+json>{
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does my rating work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Everyone starts at 1450. After each match, your rating goes up or down based on whether you won, how strong your opponents were, and the score margin. Singles and doubles move your rating by the same amount per player."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What are the rating levels?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Five skill levels based on rating: Beginner (below 1400), Intermediate (1400+), Advanced (1700+), Expert (1900+), and Pro (2100+)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does auto-matchmaking work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The club admin picks a matchmaking style. Pro Pick drafts the highest- or lowest-rated players first. Casual picks the most even teams. Competitive and Standard keep games close while mixing partners and opponents. Social focuses on new matchups. Manual Match lets you hand-pick teams."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I get picked for the next match?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "It depends on the queue order the admin sets. First in Line sends the longest-waiting players first. Less Played First prioritizes players with fewer games that day. Queue order respects bracket order: General before Winners, Winners before Losers."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is DinkMatch connected to DUPR?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Players connect their DUPR account to see official DUPR ratings in-app, and clubs can report completed matches directly to DUPR or export a DUPR-ready CSV for bulk upload."
+            }
+          }
+        ]
+      }</script><meta property=og:type content=website><meta property=og:url content=https://dinkmatch.club><meta property=og:title content="DinkMatch — Pickleball Open Play Queue & Matchmaking App"><meta property=og:description content="Fair queue, smart matchmaking, rotating partners, club ratings, leaderboards, and DUPR integration for pickleball open play — the app that replaces the paddle rack."><meta property=og:image content=https://dinkmatch.club/screenshot.png><meta property=og:image:width content=1200><meta property=og:image:height content=630><meta property=twitter:card content=summary_large_image><meta property=twitter:url content=https://dinkmatch.club><meta property=twitter:title content="DinkMatch — Pickleball Open Play Queue & Matchmaking App"><meta property=twitter:description content="Fair queue, smart matchmaking, rotating partners, club ratings, leaderboards, and DUPR integration for pickleball open play — the app that replaces the paddle rack."><meta property=twitter:image content=https://dinkmatch.club/screenshot.png><meta name=format-detection content="telephone=no"><meta name=msapplication-tap-highlight content=no><meta name=viewport content="user-scalable=no,initial-scale=1,maximum-scale=1,minimum-scale=1,width=device-width"><link rel=icon type=image/png sizes=128x128 href=/icons/favicon-128x128.png><link rel=icon type=image/png sizes=96x96 href=/icons/favicon-96x96.png><link rel=icon type=image/png sizes=32x32 href=/icons/favicon-32x32.png><link rel=icon type=image/png sizes=16x16 href=/icons/favicon-16x16.png><link rel=icon type=image/ico href=/favicon.ico><link rel=apple-touch-icon sizes=120x120 href=/icons/apple-icon-120x120.png><link rel=apple-touch-icon sizes=152x152 href=/icons/apple-icon-152x152.png><link rel=apple-touch-icon sizes=167x167 href=/icons/apple-icon-167x167.png><link rel=apple-touch-icon sizes=180x180 href=/icons/apple-icon-180x180.png><link rel=mask-icon href=/icons/safari-pinned-tab.svg color=#027be3><meta name=msapplication-TileImage content=icons/ms-icon-144x144.png><meta name=msapplication-TileColor content=#027be3><meta name=theme-color content=#027be3><style>#seo-fallback{color:#fff;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:60vh;padding:4rem 1.5rem;font-family:system-ui,-apple-system,sans-serif}#seo-fallback h1{margin:0 0 1rem;font-size:2rem}#seo-fallback h2{margin:1.5rem 0 .5rem;font-size:1.1rem}#seo-fallback p,#seo-fallback li{max-width:42rem;font-size:1rem;line-height:1.6}#q-app:not(:empty)~#seo-fallback{display:none}</style><link rel=apple-touch-startup-image media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-750x1334.png><link rel=apple-touch-startup-image media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-750x1334.png><link rel=apple-touch-startup-image media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1242x2208.png><link rel=apple-touch-startup-image media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1125x2436.png><link rel=apple-touch-startup-image media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-828x1792.png><link rel=apple-touch-startup-image media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1242x2688.png><link rel=apple-touch-startup-image media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1170x2532.png><link rel=apple-touch-startup-image media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1179x2556.png><link rel=apple-touch-startup-image media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1284x2778.png><link rel=apple-touch-startup-image media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href=/icons/apple-launch-1290x2796.png><link rel=apple-touch-startup-image media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-1536x2048.png><link rel=apple-touch-startup-image media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-1620x2160.png><link rel=apple-touch-startup-image media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-1668x2224.png><link rel=apple-touch-startup-image media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-1668x2388.png><link rel=apple-touch-startup-image media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href=/icons/apple-launch-2048x2732.png><link rel=preconnect href=https://api.dinkmatch.club crossorigin><script>!(function (f, b, e, v, n, t, s) {
+        if (f.fbq) return;
+        n = f.fbq = function () {
+          n.callMethod
+            ? n.callMethod.apply(n, arguments)
+            : n.queue.push(arguments);
+        };
+        if (!f._fbq) f._fbq = n;
+        n.push = n;
+        n.loaded = !0;
+        n.version = '2.0';
+        n.queue = [];
+        t = b.createElement(e);
+        t.async = !0;
+        t.src = v;
+        s = b.getElementsByTagName(e)[0];
+        s.parentNode.insertBefore(t, s);
+      })(
+        window,
+        document,
+        'script',
+        'https://connect.facebook.net/en_US/fbevents.js',
+      );
+      fbq('init', '28034335189520524');
+      fbq('track', 'PageView');</script>  <script type="module" crossorigin src="/assets/index-naIrKMXY.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-COiEfhsA.js">
+  <link rel="modulepreload" crossorigin href="/assets/vendor-BVYALAhK.js">
+  <link rel="modulepreload" crossorigin href="/assets/likhaClient-LP28orFN.js">
+  <link rel="stylesheet" crossorigin href="/assets/vendor-CDNxgZSr.css">
+  <link rel="stylesheet" crossorigin href="/assets/index-C8J4wHAP.css">
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#027be3"><link rel="mask-icon" href="/icons/safari-pinned-tab.svg" color="#027be3"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="DinkMatch — Smart Matchmaking"><meta name="msapplication-TileImage" content="/icons/ms-icon-144x144.png"><meta name="msapplication-TileColor" content="#000000"><link rel="apple-touch-icon" href="/icons/apple-icon-120x120.png"><link rel="apple-touch-icon" sizes="152x152" href="/icons/apple-icon-152x152.png"><link rel="apple-touch-icon" sizes="167x167" href="/icons/apple-icon-167x167.png"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-icon-180x180.png"></head><body><noscript><img height=1 width=1 src="https://www.facebook.com/tr?id=28034335189520524&ev=PageView&noscript=1"></noscript><script>(function () {
+        // A failed lazy-chunk fetch (e.g. stale index.html after a deploy
+        // deleted old hashed assets) leaves the route permanently broken
+        // until reload — recover automatically.
+        window.addEventListener('vite:preloadError', function () {
+          window.location.reload();
+        });
+
+        var l = window.location;
+        var params = new URLSearchParams(l.search);
+
+        // history.replaceState avoids a second full document load + HTML
+        // re-parse; falls back to location.replace where unsupported.
+        function nav(u) {
+          try {
+            window.history.replaceState({}, '', u);
+          } catch (e) {
+            l.replace(u);
+          }
+        }
+
+        function isTracking(key) {
+          return (
+            key === 'fbclid' ||
+            key.indexOf('utm_') === 0 ||
+            key === 'gclid' ||
+            key === 'ttclid' ||
+            key === 'wbraid'
+          );
+        }
+
+        function stripTracking(p) {
+          var cleaned = new URLSearchParams();
+          p.forEach(function (value, key) {
+            if (!isTracking(key)) {
+              cleaned.append(key, value);
+            }
+          });
+          return cleaned;
+        }
+
+        var redirectPath = params.get('r');
+
+        if (redirectPath) {
+          var cleanSearch = stripTracking(params);
+          cleanSearch.delete('r');
+          var newSearch = cleanSearch.toString();
+          var pathname = l.pathname;
+          if (pathname.length > 1 && pathname.slice(-1) === '/') {
+            pathname = pathname.slice(0, -1);
+          }
+          var newUrl =
+            l.origin +
+            pathname +
+            (newSearch ? '?' + newSearch : '') +
+            '#' +
+            redirectPath;
+          nav(newUrl);
+          return;
+        }
+
+        // Path-style URL -> hash route: /book -> /#/book. Runs before the
+        // app bundle so location.hash is still untouched (the PWA service
+        // worker serves index.html for unknown paths, bypassing 404.html).
+        var pathOnly = l.pathname.replace(/\/+$/, '');
+        if (!l.hash && pathOnly !== '' && !/\.[a-z0-9]+$/i.test(pathOnly)) {
+          var kept = new URLSearchParams();
+          params.forEach(function (value, key) {
+            if (!isTracking(key)) {
+              kept.append(key, value);
+            }
+          });
+          var keptSearch = kept.toString();
+          nav(
+            l.origin + '/#' + pathOnly + (keptSearch ? '?' + keptSearch : ''),
+          );
+          return;
+        }
+
+        var hasTracking = false;
+        params.forEach(function (_, key) {
+          if (isTracking(key)) {
+            hasTracking = true;
+          }
+        });
+
+        if (hasTracking) {
+          var cleanSearch2 = stripTracking(params);
+          var newSearch2 = cleanSearch2.toString();
+          var newUrl2 =
+            l.origin +
+            l.pathname +
+            (newSearch2 ? '?' + newSearch2 : '') +
+            l.hash;
+          window.history.replaceState({}, '', newUrl2);
+        }
+      })();</script><div id=q-app></div><div id=seo-fallback><h1>DinkMatch — Pickleball Open Play Queue &amp; Matchmaking App</h1><p>DinkMatch is a free web app that runs fair pickleball open play sessions — it replaces the paddle rack and the whiteboard. Players check in, join a transparent first-in-line queue, and the app builds balanced matches automatically.</p><h2>Fair queue and smart matchmaking</h2><ul><li>Transparent FIFO queue with configurable winner/loser re-entry and queue-priority modes (first in line, least played first)</li><li>Skill-balanced matchmaking modes: Pro Pick, Casual, Competitive, Standard, Social — plus Manual Match with a live team-balance indicator</li><li>Fixed duos stay welded together; avoid-player lists keep chosen players apart</li><li>Club ratings, leaderboards, Best Duo analysis, and player stats (partners, rivals, clutch record)</li><li>DUPR integration: connect your DUPR account, submit match results directly, or export a DUPR-ready CSV</li><li>Multi-device sync so admins and moderators run the same session together</li></ul><h2>How does it work?</h2><p>Check players in, let the app draft the next four from the queue, send them to a court, and tap the winner. The queue re-orders itself, ratings update, and the leaderboard stays live — no sign-up needed to try open play mode.</p></div></body></html>

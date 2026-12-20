@@ -60,7 +60,7 @@ describe('bookingIcs', () => {
     expect(ics).toContain('LOCATION:123 Main St');
     expect(ics).toContain('TRIGGER:-PT1H');
     expect(ics).toContain('TRIGGER:-P1D');
-    expect(ics).toContain('dinkmatch.club/#/book/booking/bk-1');
+    expect(ics).toContain('dinkmatch.club/book/booking/bk-1');
   });
 });
 

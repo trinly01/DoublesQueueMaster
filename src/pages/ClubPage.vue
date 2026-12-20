@@ -2691,7 +2691,7 @@ const showClubQrDialog = ref(false);
 const clubQrCodeDataUrl = ref('');
 
 const copyClubLink = async () => {
-  const shareUrl = `${window.location.origin}?r=${encodeURIComponent(route.path)}`;
+  const shareUrl = `${window.location.origin}${route.path}`;
   if (navigator.share) {
     try {
       await navigator.share({
@@ -2726,7 +2726,7 @@ const copyClubLink = async () => {
 };
 
 const openClubQrDialog = async () => {
-  const shareUrl = `${window.location.origin}?r=${encodeURIComponent(route.path)}`;
+  const shareUrl = `${window.location.origin}${route.path}`;
   try {
     clubQrCodeDataUrl.value = await QRCode.toDataURL(shareUrl, {
       width: 280,
@@ -2744,7 +2744,7 @@ const openClubQrDialog = async () => {
 };
 
 const copyClubLinkToClipboard = () => {
-  const shareUrl = `${window.location.origin}?r=${encodeURIComponent(route.path)}`;
+  const shareUrl = `${window.location.origin}${route.path}`;
   copyToClipboard(shareUrl)
     .then(() => {
       $q.notify({
