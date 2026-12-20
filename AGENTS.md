@@ -22,6 +22,7 @@
 
 ## Architecture pointers
 
+- Routing is **history mode** (clean paths, no `#/`) since 2026-12-20 — Facebook/Messenger strip hash fragments. GitHub Pages SPA fallback = `docs/404.html` copied from `index.html` by `scripts/postbuild-spa-404.mjs` (chained into `npm run build` — do not run bare `quasar build` for deploys). Legacy `#/x` and `?r=/x` links resolve via a client-side guard in `src/router/index.ts` — never use reload-based redirects for link compat (service-worker version skew makes them ping-pong).
 - `src/services/matchmaking.ts` — `LocalMatchmakingSystem` (deep `reactive()` AppState). `saveState()` = ~11 O(state) enforce/purge passes → `schedulePersist()` (idle-deferred LS write) → `onStateChange` → cloud-sync debounce.
 - `src/composables/useCloudSync.ts` — realtime WS (50ms max-lastModified coalescer), 20s staleness poll, CAS push (`date_updated` precondition), reset-advantage detection. **Reset contract: `.devin/handoffs/reset-detection-contract.md` — do not bypass collection-granular reset adoption.**
 - `src/utils/perfTelemetry.ts` — `perfMeasure(name, fn)` marks + `observeLongTasks()`/`drainLongTasks()` for jank investigation.
