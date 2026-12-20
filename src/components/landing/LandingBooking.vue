@@ -77,7 +77,7 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const goVenues = () => router.push('/book/venues');
+const goVenues = () => router.push('/book');
 
 const features = [
   {

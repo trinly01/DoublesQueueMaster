@@ -85,7 +85,7 @@ const router = useRouter();
 const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
 const goVenueStaff = () => router.push('/manage/today');
-const goBook = () => router.push('/book/venues');
+const goBook = () => router.push('/book');
 </script>
 
 <style lang="scss" scoped>

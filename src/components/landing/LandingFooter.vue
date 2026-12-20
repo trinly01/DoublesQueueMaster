@@ -43,7 +43,7 @@ const router = useRouter();
 const currentYear = new Date().getFullYear();
 const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
-const goBook = () => router.push('/book/venues');
+const goBook = () => router.push('/book');
 </script>
 
 <style lang="scss" scoped>

@@ -63,6 +63,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('pages/book/BookVenuesPage.vue'),
       },
       {
+        // wrong-guess safety: the venues list is /book, not /book/venues
+        path: 'book/venues',
+        redirect: '/book',
+      },
+      {
         path: 'book/v/:slug',
         component: () => import('pages/book/BookVenuePage.vue'),
       },
