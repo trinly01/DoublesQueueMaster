@@ -22,9 +22,9 @@
             no-caps
             size="lg"
             color="accent"
-            icon="bolt"
-            label="Play open play — free"
-            @click="goOpenPlay"
+            icon="login"
+            label="Login"
+            @click="goLogin"
           />
           <q-btn
             outline
@@ -32,9 +32,9 @@
             no-caps
             size="lg"
             color="white"
-            icon="event_available"
-            label="Book a court"
-            @click="goBook"
+            icon="bolt"
+            label="Open play — no account"
+            @click="goOpenPlay"
           />
         </div>
         <div class="row q-gutter-sm q-mt-md items-center hero-secondary-links">
@@ -43,9 +43,18 @@
             no-caps
             color="white"
             class="try-link"
-            icon="emoji_people"
-            label="Clubs & venues — start free"
-            @click="goRegister"
+            icon="event_available"
+            label="Book a court"
+            @click="goBook"
+          />
+          <q-btn
+            flat
+            no-caps
+            color="white"
+            class="try-link"
+            icon="handshake"
+            label="For clubs & venues"
+            href="/partner.html"
           />
           <q-btn
             flat
@@ -73,9 +82,9 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
+const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
 const goVenueStaff = () => router.push('/manage/today');
-const goRegister = () => router.push('/register');
 const goBook = () => router.push('/book/venues');
 </script>
 

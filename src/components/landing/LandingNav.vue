@@ -31,20 +31,13 @@
           <q-tooltip v-if="$q.screen.lt.sm">Play 3D Game</q-tooltip>
         </q-btn>
         <q-btn
-          flat
-          no-caps
-          color="white"
-          :label="$q.screen.lt.sm ? '' : 'Login'"
-          icon="login"
-          @click="goLogin"
-        />
-        <q-btn
           unelevated
           rounded
           no-caps
           color="accent"
-          label="Start free"
-          @click="goRegister"
+          icon="login"
+          :label="$q.screen.lt.sm ? '' : 'Login'"
+          @click="goLogin"
         />
       </div>
     </div>
@@ -57,7 +50,6 @@ import logoUrl from 'src/assets/queue master logo.png';
 
 const router = useRouter();
 const goLogin = () => router.push('/login');
-const goRegister = () => router.push('/register');
 const goPlay = () => router.push('/play');
 const goBook = () => router.push('/book');
 </script>

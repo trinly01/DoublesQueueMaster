@@ -16,8 +16,8 @@
           color="white"
           text-color="accent"
           icon-right="arrow_forward"
-          label="Start free"
-          @click="goRegister"
+          label="Login"
+          @click="goLogin"
         />
         <q-btn
           outline
@@ -25,7 +25,7 @@
           no-caps
           size="lg"
           color="white"
-          label="Play open play — free"
+          label="Open play — no account"
           @click="goOpenPlay"
         />
       </div>
@@ -40,7 +40,7 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const goRegister = () => router.push('/register');
+const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
 </script>
 

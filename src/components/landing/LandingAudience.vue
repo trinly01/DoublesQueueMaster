@@ -25,8 +25,8 @@
               rounded
               no-caps
               color="accent"
-              label="Start free"
-              @click="goRegister"
+              label="Partner with us"
+              href="/partner.html"
             />
           </q-card>
         </div>
@@ -46,7 +46,7 @@
               rounded
               no-caps
               color="accent"
-              label="Play open play — free"
+              label="Open play — no account"
               @click="goOpenPlay"
             />
           </q-card>
@@ -60,7 +60,6 @@
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
-const goRegister = () => router.push('/register');
 const goOpenPlay = () => router.push('/openplay');
 
 const organizerPoints = [
