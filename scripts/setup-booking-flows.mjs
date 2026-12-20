@@ -143,7 +143,7 @@ const FLOWS = [
            price = COALESCE(s.price, ROUND(COALESCE((
              SELECT (w.val->>'rate')::numeric
              FROM jsonb_array_elements(
-               CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+               CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
              ) WITH ORDINALITY AS w(val, ord)
              WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
              ORDER BY w.ord LIMIT 1
@@ -251,7 +251,7 @@ const FLOWS = [
                ROUND(COALESCE((
                  SELECT (w.val->>'rate')::numeric
                  FROM jsonb_array_elements(
-                   CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
                  ) WITH ORDINALITY AS w(val, ord)
                  WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
                  ORDER BY w.ord LIMIT 1
@@ -262,7 +262,7 @@ const FLOWS = [
                ROUND(COALESCE((
                  SELECT (w.val->>'rate')::numeric
                  FROM jsonb_array_elements(
-                   CASE WHEN jsonb_typeof(t.rate_windows::jsonb) = 'array' THEN t.rate_windows::jsonb ELSE '[]'::jsonb END
+                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
                  ) WITH ORDINALITY AS w(val, ord)
                  WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
                  ORDER BY w.ord LIMIT 1

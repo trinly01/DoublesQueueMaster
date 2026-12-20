@@ -64,7 +64,6 @@ export interface AdminVenue {
   subscription_renews_at?: string | null;
   billing_email?: string | null;
   suspension_reason?: string | null;
-  rate_windows?: unknown;
 }
 
 export interface AdminUser {
@@ -190,7 +189,7 @@ export async function loadVenueAdminContext(force = false): Promise<boolean> {
             'tenant.timezone', 'tenant.currency', 'tenant.slot_minutes', 'tenant.min_duration',
             'tenant.max_duration', 'tenant.payment_timeout_minutes',
             'tenant.subscription_plan', 'tenant.subscription_status', 'tenant.subscription_renews_at',
-            'tenant.suspension_reason', 'tenant.rate_windows',
+            'tenant.suspension_reason',
           ],
           filter: { user: { _eq: user.id } },
           sort: ['seq'],
@@ -249,7 +248,7 @@ const VENUE_FIELDS = [
   'max_duration', 'buffer_minutes', 'cancel_cutoff_hours', 'refund_policy',
   'payment_timeout_minutes', 'auto_confirm_payments', 'allow_non_contiguous_slots',
   'subscription_plan', 'max_courts', 'subscription_status', 'subscription_renews_at',
-  'billing_email', 'suspension_reason', 'rate_windows',
+  'billing_email', 'suspension_reason',
 ];
 
 export async function fetchVenueDetails(tenantId: string): Promise<AdminVenue | null> {
@@ -278,7 +277,7 @@ export async function fetchAdminCourts(tenantId: string): Promise<AdminCourt[]> 
   const result = await req<unknown>(
     readItems('book_courts', {
       fields: ['id', 'seq', 'tenant', 'name', 'sport', 'surface', 'description', 'photo',
-        'price_per_hour', 'peak_multiplier', 'status', 'sort'],
+        'price_per_hour', 'rate_windows', 'peak_multiplier', 'status', 'sort'],
       filter: { tenant: { _eq: tenantId } },
       sort: ['sort', 'seq', 'name'],
       limit: -1,

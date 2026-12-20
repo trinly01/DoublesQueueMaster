@@ -59,7 +59,7 @@ const TENANT_EDITABLE_TENANT = ['id', 'name', 'slug', 'logo', 'description', 'ad
   'bank_details', 'payment_name', 'payment_qr', 'timezone', 'currency', 'slot_minutes', 'min_duration', 'max_duration',
   'buffer_minutes', 'cancel_cutoff_hours', 'auto_confirm_payments',
   'refund_policy', 'payment_timeout_minutes',
-  'allow_non_contiguous_slots', 'rate_windows']; // no status/settings
+  'allow_non_contiguous_slots']; // no status/settings
 const BOOKING_TENANT_UPDATE = ['customer_name', 'customer_phone', 'customer_email', 'notes',
   'internal_notes', 'status', 'payment_status', 'source', 'checked_in_at', 'cancelled_at',
   'cancel_reason']; // no ref/subtotal/platform_fee/total/tenant
@@ -80,7 +80,7 @@ const PERMS = [
   ['book_courts', 'read', R_COURTS, ['*']],
   ['book_courts', 'create', T, ['*'], VACTIVE, PRESET_TENANT],
   ['book_courts', 'update', T, ['name', 'sport', 'surface', 'description', 'photos', 'photo',
-    'price_per_hour', 'peak_multiplier', 'status', 'sort']],
+    'price_per_hour', 'rate_windows', 'peak_multiplier', 'status', 'sort']],
   // --- court gallery (book_court_photos, scoped via court.tenant) ---
   ['book_court_photos', 'read', R_PHOTOS, ['*']],
   ['book_court_photos', 'create', {}, ['court', 'photo', 'caption', 'sort']],

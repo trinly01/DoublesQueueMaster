@@ -41,11 +41,19 @@
           <div>
             <q-input v-model.number="price" filled dense type="number" min="0" step="0.01" prefix="₱" label="Price per hour *" />
             <div class="text-caption text-grey-6 q-mt-xs">
-              Standard rate. Time-of-day rates (peak/off-peak) are in Settings → Pricing.
+              Standard rate — also applies at times outside the windows below.
             </div>
           </div>
           <q-input v-model.number="sortOrder" filled dense type="number" min="0" label="Display order" />
           <q-input v-model="description" filled dense type="textarea" autogrow label="Description" class="span-2" />
+        </div>
+
+        <div class="q-mt-lg">
+          <div class="manage-section-label q-mb-sm">Time-based pricing</div>
+          <ManageRateWindows v-model="rateWindows" />
+          <q-banner v-if="windowsProblem" class="bg-orange-1 text-orange-9 rounded-borders q-mt-sm" dense>
+            {{ windowsProblem }}
+          </q-banner>
         </div>
       </q-card-section>
       <q-card-actions align="right" class="q-pa-md">
@@ -53,7 +61,7 @@
         <q-btn
           unelevated rounded color="accent" icon="save" :label="court ? 'Save court' : 'Add court'"
           :loading="saving"
-          :disable="!name.trim() || price == null"
+          :disable="!name.trim() || price == null || !!windowsProblem"
           @click="save"
         />
       </q-card-actions>
@@ -64,6 +72,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import DialogHeader from 'src/components/DialogHeader.vue';
+import ManageRateWindows from 'src/components/manage/ManageRateWindows.vue';
+import { parseRateWindows, sortRateWindows, validateRateWindows, type RateWindow } from 'src/utils/pricing';
 import { fileUrl } from 'src/composables/useBooking';
 import {
   createVenueCourt,
@@ -98,6 +108,7 @@ const status = ref('active');
 const price = ref<number | null>(0);
 const sortOrder = ref(0);
 const description = ref('');
+const rateWindows = ref<RateWindow[]>([]);
 const photoFile = ref<File | null>(null);
 
 const surfaceOptions = ['Indoor', 'Outdoor', 'Hardcourt', 'Grass', 'Synthetic', 'Other']
@@ -113,6 +124,8 @@ const previewUrl = computed(() => {
   return props.court?.photo ? fileUrl(props.court.photo) : '';
 });
 
+const windowsProblem = computed(() => validateRateWindows(rateWindows.value));
+
 function reset() {
   name.value = props.court?.name ?? '';
   sport.value = props.court?.sport ?? null;
@@ -121,6 +134,7 @@ function reset() {
   price.value = Number(props.court?.price_per_hour ?? 0);
   sortOrder.value = Number(props.court?.sort ?? props.nextSort ?? 0);
   description.value = props.court?.description ?? '';
+  rateWindows.value = parseRateWindows(props.court?.rate_windows);
   photoFile.value = null;
 }
 
@@ -139,6 +153,9 @@ async function save() {
       surface: surface.value,
       status: status.value,
       price_per_hour: Number(price.value) || 0,
+      rate_windows: sortRateWindows(rateWindows.value).length
+        ? sortRateWindows(rateWindows.value).map((w) => ({ start: w.start, end: w.end, rate: Math.max(0, Number(w.rate) || 0) }))
+        : null,
       peak_multiplier: Number(props.court?.peak_multiplier ?? 1) || 1,
       sort: Number(sortOrder.value) || 0,
       description: description.value.trim() || null,

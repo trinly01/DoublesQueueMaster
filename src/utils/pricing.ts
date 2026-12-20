@@ -1,8 +1,9 @@
-// Pure helpers for time-based venue pricing. A tenant may define rate
-// windows (JSON on book_tenants.rate_windows) that override the court's flat
-// price_per_hour for slots whose START time falls inside the window. Both the
-// customer slot picker and the venue walk-in console price cells through
-// these helpers so estimates match the server-side computation.
+// Pure helpers for time-based venue pricing. Each court may define rate
+// windows (JSON on book_courts.rate_windows) that override its flat
+// price_per_hour for slots whose START time falls inside the window — e.g.
+// cheaper daylight hours when no lights are needed. Both the customer slot
+// picker and the venue walk-in console price cells through these helpers so
+// estimates match the server-side computation.
 
 export interface RateWindow {
   start: string; // "HH:MM" venue-local, inclusive

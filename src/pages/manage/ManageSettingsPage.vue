@@ -18,7 +18,6 @@
     >
       <q-tab name="profile" icon="storefront" label="Profile" />
       <q-tab name="rules" icon="tune" label="Rules" />
-      <q-tab name="pricing" icon="sell" label="Pricing" />
       <q-tab name="payments" icon="account_balance_wallet" label="Payments" />
       <q-tab name="billing" icon="credit_card" label="Billing" />
       <q-tab name="staff" icon="badge" label="Staff" />
@@ -155,27 +154,6 @@
                 :loading="savingRules"
                 :disable="!canManageFacility || !!rulesProblem"
                 @click="saveRules"
-              />
-            </div>
-          </q-card-section>
-        </q-card>
-      </div>
-
-      <!-- ── Time-based pricing ────────────────────────────────────────── -->
-      <div v-show="tab === 'pricing'">
-        <q-card class="manage-card q-mb-md">
-          <q-card-section>
-            <div class="manage-section-label q-mb-md">Time-based pricing</div>
-            <ManageRateWindows v-model="rateWindows" :disabled="!canManageFacility" />
-            <q-banner v-if="pricingProblem" class="bg-orange-1 text-orange-9 rounded-borders q-mt-md" dense>
-              {{ pricingProblem }}
-            </q-banner>
-            <div class="row justify-end q-mt-md">
-              <q-btn
-                unelevated rounded color="accent" icon="save" label="Save pricing"
-                :loading="savingPricing"
-                :disable="!canManageFacility || !!pricingProblem"
-                @click="savePricing"
               />
             </div>
           </q-card-section>
@@ -392,8 +370,6 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useQuasar } from 'quasar';
 import ManagePaymentMethodDialog from 'src/components/manage/ManagePaymentMethodDialog.vue';
-import ManageRateWindows from 'src/components/manage/ManageRateWindows.vue';
-import { parseRateWindows, sortRateWindows, validateRateWindows, type RateWindow } from 'src/utils/pricing';
 import { fileUrl, type BookPaymentMethod } from 'src/composables/useBooking';
 import {
   addVenueStaff,
@@ -429,7 +405,7 @@ const router = useRouter();
 const $q = useQuasar();
 const { notify } = useNotify();
 const { me, activeVenueId, canManageFacility, canManageStaff } = useVenueAdmin();
-const tab = ref(['profile', 'rules', 'pricing', 'payments', 'billing', 'staff'].includes(String(route.query.tab)) ? String(route.query.tab) : 'profile');
+const tab = ref(['profile', 'rules', 'payments', 'billing', 'staff'].includes(String(route.query.tab)) ? String(route.query.tab) : 'profile');
 const tenantId = computed(() => activeVenueId.value ?? '');
 const venue = ref<AdminVenue | null>(null);
 const paymentMethods = ref<BookPaymentMethod[]>([]);
@@ -456,8 +432,6 @@ const autoConfirmPayments = ref(false);
 const allowNonContiguousSlots = ref(false);
 const refundPolicy = ref('');
 const savingRules = ref(false);
-const rateWindows = ref<RateWindow[]>([]);
-const savingPricing = ref(false);
 
 const paymentDialogOpen = ref(false);
 const editingMethod = ref<BookPaymentMethod | null>(null);
@@ -498,7 +472,6 @@ const rulesProblem = computed(() => {
   if (paymentTimeoutMinutes.value < 5) return 'Payment timeout must be at least 5 minutes.';
   return '';
 });
-const pricingProblem = computed(() => validateRateWindows(rateWindows.value));
 const nextMethodSort = computed(() => Math.max(0, ...paymentMethods.value.map((m) => Number(m.sort) || 0)) + 1);
 const memberIds = computed(() => new Set(staff.value.map(membershipUserId)));
 const availableSearchResults = computed(() => staffResults.value.filter((u) => !memberIds.value.has(u.id)));
@@ -532,7 +505,6 @@ function applyVenue(row: AdminVenue | null) {
   autoConfirmPayments.value = Boolean(row?.auto_confirm_payments);
   allowNonContiguousSlots.value = Boolean(row?.allow_non_contiguous_slots);
   refundPolicy.value = row?.refund_policy ?? '';
-  rateWindows.value = parseRateWindows(row?.rate_windows);
   logoFile.value = null;
 }
 
@@ -592,28 +564,6 @@ async function saveRules() {
     notify({ type: 'negative', message: 'Could not save booking rules' });
   } finally {
     savingRules.value = false;
-  }
-}
-
-async function savePricing() {
-  if (!tenantId.value || pricingProblem.value) return;
-  savingPricing.value = true;
-  try {
-    const windows = sortRateWindows(rateWindows.value).map((w) => ({
-      start: w.start,
-      end: w.end,
-      rate: Math.max(0, Number(w.rate) || 0),
-    }));
-    await updateVenue(tenantId.value, {
-      rate_windows: windows.length ? windows : null,
-    });
-    notify({ type: 'positive', message: windows.length ? 'Time-based pricing saved' : 'Pricing saved — flat rates everywhere' });
-    await load(true);
-  } catch (err) {
-    console.error('pricing save failed', err);
-    notify({ type: 'negative', message: 'Could not save pricing' });
-  } finally {
-    savingPricing.value = false;
   }
 }
 

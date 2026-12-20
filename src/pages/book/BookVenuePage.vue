@@ -239,11 +239,10 @@ const weeklyHours = computed(() => {
 const hm = (t: string) => { const [h, m] = t.split(':'); return parseInt(h, 10) * 60 + parseInt(m, 10); };
 const fmt = (n: number | string | null | undefined) => peso(n);
 
-const rateWindows = computed(() => parseRateWindows(bundle.value?.tenant?.rate_windows));
-// flat rate or range when time-based windows shift the price through the day
+// flat rate or range when the court's time-based windows shift the price through the day
 const courtRateLabel = (c: BookCourt) => {
   const base = Number(c.price_per_hour) || 0;
-  const r = rateRange(rateWindows.value, base);
+  const r = rateRange(parseRateWindows(c.rate_windows), base);
   return r.varies ? `${fmt(r.min)}–${fmt(r.max)}` : fmt(base);
 };
 

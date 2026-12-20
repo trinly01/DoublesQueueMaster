@@ -60,7 +60,7 @@ Single page, `group-detail` sections (no tabs — it's short):
 
 Hidden for tenant: `tenant` (auto via preset/permission).
 Notes: `status` → "Maintenance hides from booking, keeps history";
-`price_per_hour` → "Base hourly rate — time-of-day overrides live on the venue's `rate_windows`".
+`price_per_hour` → "Base hourly rate — time-of-day overrides live on the court's own `rate_windows`".
 
 ### `book_bookings` — daily driver
 

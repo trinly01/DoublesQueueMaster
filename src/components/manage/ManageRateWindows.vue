@@ -40,7 +40,7 @@
         @update:model-value="(v: string | number | null) => patch(i, { rate: Number(v) })"
       />
       <q-btn
-        flat dense round icon="close" color="grey-6" class="rw-remove"
+        flat dense round type="button" icon="close" color="grey-6" class="rw-remove"
         aria-label="Remove window"
         :disable="disabled"
         @click="remove(i)"
@@ -48,7 +48,7 @@
     </div>
 
     <q-btn
-      outline rounded dense color="accent" icon="add" label="Add rate window"
+      outline rounded dense type="button" color="accent" icon="add" label="Add rate window"
       class="q-mt-sm"
       :disable="disabled"
       @click="add"

@@ -128,14 +128,14 @@ one pass (config shape documented in the script header; keep the file out of
 git, it carries the initial password):
 
 1. User account (role `book_tenant`) — reuses the email if already registered.
-2. `book_tenants` record — rules, subscription trial, optional `rate_windows`.
+2. `book_tenants` record — rules, subscription trial.
 3. Owner membership (`tenant_user_sync` mirrors `book_tenant`/`book_tenant_ids`).
-4. Courts with base hourly prices.
+4. Courts with base hourly prices and optional per-court `rate_windows`.
 5. Venue-wide weekly opening hours (`court=null` rows all courts inherit).
 
 Then manually: payment methods (GCash/bank/QR), venue logo/photos, refund
 policy, and a first end-to-end booking test. Staff work in `/manage`, never
-Studio; time-based pricing is owner/manager-editable in the console (Settings → Pricing) — Zyberlab uses Studio only for billing fields.
+Studio; time-based pricing is owner/manager-editable per court in the console (Facility → edit court) — Zyberlab uses Studio only for billing fields.
 
 Target: under 10 min, mostly payment-method data entry.
 

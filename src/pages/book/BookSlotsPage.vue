@@ -206,7 +206,6 @@ const minDur = computed(() => tenant.value?.min_duration || 60);
 const maxDur = computed(() => tenant.value?.max_duration || 1440);
 // venue rule: consecutive slots only unless the tenant explicitly allows gaps
 const contiguousOnly = computed(() => bundle.value?.tenant?.allow_non_contiguous_slots !== true);
-const rateWindows = computed(() => parseRateWindows(bundle.value?.tenant?.rate_windows));
 
 const durLabel = (mins: number) => (mins >= 60 ? `${mins / 60}h` : `${mins}m`);
 
@@ -217,7 +216,7 @@ const courtSub = (c: BookCourt) =>
 // flat rate or range when time-based windows shift the price through the day
 const courtRateLabel = (c: BookCourt) => {
   const base = Number(c.price_per_hour) || 0;
-  const r = rateRange(rateWindows.value, base);
+  const r = rateRange(parseRateWindows(c.rate_windows), base);
   return r.varies ? `${fmt(r.min)}–${fmt(r.max)}` : fmt(base);
 };
 
@@ -258,7 +257,7 @@ const gridCells = computed<Cell[]>(() => {
   for (let s = w.open; s + slotStep.value <= w.close; s += slotStep.value) {
     const e = s + slotStep.value;
     const label = `${toHM2(s)}–${toHM2(e)}`;
-    const price = cellPrice(rateWindows.value, Number(court.price_per_hour ?? 0) || 0, s, slotStep.value);
+    const price = cellPrice(parseRateWindows(court.rate_windows), Number(court.price_per_hour ?? 0) || 0, s, slotStep.value);
     let state: Cell['state'] = 'free';
     // slot start already in the past?
     if (nowMins.value >= 0 && s <= nowMins.value) state = 'occupied';
@@ -300,7 +299,7 @@ function toggleSlot(cell: Cell) {
   draftSlots.value.push({
     court: court.id, courtName: court.name, date: selectedDate.value,
     start: toHM2(cell.start), end: toHM2(cell.end),
-    pricePerHour: hourlyRateAtMinute(rateWindows.value, Number(court.price_per_hour) || 0, cell.start) || undefined,
+    pricePerHour: hourlyRateAtMinute(parseRateWindows(court.rate_windows), Number(court.price_per_hour) || 0, cell.start) || undefined,
   });
 }
 
@@ -334,7 +333,7 @@ function handleRangePick(cell: Cell) {
     commit([{
       court: courtId, courtName: court0.name, date,
       start: toHM2(cell.start), end: toHM2(cell.start + slotStep.value),
-      pricePerHour: hourlyRateAtMinute(rateWindows.value, Number(court0.price_per_hour) || 0, cell.start) || undefined,
+      pricePerHour: hourlyRateAtMinute(parseRateWindows(court0.rate_windows), Number(court0.price_per_hour) || 0, cell.start) || undefined,
     }]);
     return;
   }
@@ -358,6 +357,7 @@ function handleRangePick(cell: Cell) {
   const cellMap = new Map(gridCells.value.map((c) => [c.start, c]));
   const court = bundle.value!.courts.find((c) => c.id === courtId)!;
   const baseRate = Number(court.price_per_hour) || 0;
+  const windows = parseRateWindows(court.rate_windows);
   const slots: DraftSlot[] = [];
   let skipped = 0;
   for (let t = lo; t + slotStep.value <= hi; t += slotStep.value) {
@@ -366,7 +366,7 @@ function handleRangePick(cell: Cell) {
     slots.push({
       court: courtId, courtName: court.name, date,
       start: toHM2(t), end: toHM2(t + slotStep.value),
-      pricePerHour: hourlyRateAtMinute(rateWindows.value, baseRate, t) || undefined,
+      pricePerHour: hourlyRateAtMinute(windows, baseRate, t) || undefined,
     });
   }
   if (!slots.length) {

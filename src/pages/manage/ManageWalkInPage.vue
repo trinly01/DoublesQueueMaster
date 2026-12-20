@@ -221,10 +221,9 @@ const paymentOptions = [
 ];
 
 const activeCourts = computed(() => courts.value.filter((c) => c.status === 'active'));
-const rateWindows = computed(() => parseRateWindows(venue.value?.rate_windows));
-const courtRateLabel = (court: { price_per_hour?: number | string | null }) => {
+const courtRateLabel = (court: { price_per_hour?: number | string | null; rate_windows?: unknown }) => {
   const base = Number(court.price_per_hour) || 0;
-  const r = rateRange(rateWindows.value, base);
+  const r = rateRange(parseRateWindows(court.rate_windows), base);
   return r.varies ? `${peso(r.min)}–${peso(r.max)}` : peso(base);
 };
 const subscriptionNotice = computed(() => venueSubscriptionNotice(venue.value));
@@ -285,7 +284,8 @@ const availabilityLabel = computed(() => {
 const estimatedAmount = computed(() => {
   const base = Number(selectedCourtRow.value?.price_per_hour) || 0;
   if (!selectedStart.value) return base * (selectedDuration.value / 60);
-  return runPrice(rateWindows.value, base, minutesOf(selectedStart.value), selectedDuration.value, slotStep.value);
+  const windows = parseRateWindows(selectedCourtRow.value?.rate_windows);
+  return runPrice(windows, base, minutesOf(selectedStart.value), selectedDuration.value, slotStep.value);
 });
 
 const summaryLine = computed(() => {

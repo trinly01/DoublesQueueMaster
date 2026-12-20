@@ -74,19 +74,21 @@ a court could be multi-sport via `sports` M2M later — start single.
 | surface | string | `indoor`/`outdoor`/`hard`/`grass`/`synthetic` |
 | description | text | |
 | photo | file | single image (directus_files) |
-| price_per_hour | decimal | base rate |
+| price_per_hour | decimal | base rate — fallback outside `rate_windows` |
 | peak_multiplier | decimal | e.g. 1.5 for peak hours — or use time-based pricing table later |
 | status | string | `active` / `maintenance` / `inactive` |
 | sort | integer | display order |
+| rate_windows | json | per-court time-based pricing — see below |
 
-**Time-based pricing (implemented):** `book_tenants.rate_windows` JSON —
-`[{"start":"06:00","end":"12:00","rate":150},{"start":"12:00","end":"23:00","rate":250}]`.
+**Time-based pricing (implemented):** `book_courts.rate_windows` JSON —
+`[{"start":"07:00","end":"15:00","rate":200},{"start":"15:00","end":"23:00","rate":350}]`.
 A slot is priced by its START time (first matching window wins, array order);
-`price_per_hour` stays the fallback outside windows and for flat-rate venues.
-Windows are venue-wide, Zyberlab-managed (Studio JSON or
-`scripts/provision-venue.mjs`); keep boundaries aligned to the slot grid so
-no cell straddles a rate change. Bookings crossing a boundary mix rates
-naturally because every slot is one grid cell.
+`price_per_hour` stays the fallback outside windows and for flat-rate courts.
+Windows are **per court** — courts with different specs/lights price
+independently — and owner/manager-editable in the manage console (edit court
+dialog); keep boundaries aligned to the slot grid so no cell straddles a rate
+change. Bookings crossing a boundary mix rates naturally because every slot
+is one grid cell.
 
 ### `book_opening_hours` — weekly schedule
 

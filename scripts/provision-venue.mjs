@@ -115,7 +115,6 @@ async function main() {
     subscription_status: sub.plan === 'trial' || !sub.plan ? 'trialing' : 'active',
     subscription_renews_at: sub.renewsAt ?? null,
     max_courts: sub.maxCourts ?? cfg.courts.length,
-    rate_windows: cfg.rateWindows?.length ? cfg.rateWindows : null,
   });
   console.log(`+ tenant ${cfg.venue.name} (${tenant.id})`);
 
@@ -135,6 +134,7 @@ async function main() {
     await api('POST', '/items/book_courts', {
       tenant: tenant.id, name: court.name,
       price_per_hour: court.pricePerHour,
+      rate_windows: (court.rateWindows ?? cfg.rateWindows)?.length ? (court.rateWindows ?? cfg.rateWindows) : null,
       status: 'active', sort: court.sort ?? i + 1,
     });
     console.log(`+ court ${court.name} ₱${court.pricePerHour}/hr`);
@@ -149,7 +149,7 @@ async function main() {
     });
   }
   console.log(`+ hours ${cfg.hours.open}–${cfg.hours.close} for ${days.length} days`);
-  if (cfg.rateWindows?.length) console.log(`+ rate windows: ${cfg.rateWindows.map((w) => `${w.start}–${w.end}=₱${w.rate}`).join(', ')}`);
+  if (cfg.rateWindows?.length) console.log(`+ rate windows per court: ${cfg.rateWindows.map((w) => `${w.start}–${w.end}=₱${w.rate}`).join(', ')}`);
 
   console.log('\nDONE — verify in /manage, then configure payment methods.');
   console.log('Next manual steps: venue logo/photos, payment methods (GCash/bank), refund policy.');

@@ -3,6 +3,7 @@ import { LocalStorage } from 'quasar';
 import { likhaClient, LIKHA_URL } from 'src/services/likhaClient';
 import { readItems, createItem, updateItem, uploadFiles, readMe } from '@likha-erp/likha-sdk';
 import { useNotify } from 'src/composables/useNotify';
+import { parseRateWindows } from 'src/utils/pricing';
 import 'src/css/book.scss';
 
 // ---------- types (book_* collections — customer-facing subset) ----------
@@ -34,7 +35,6 @@ export interface BookTenant {
   payment_timeout_minutes: number;
   auto_confirm_payments: boolean;
   allow_non_contiguous_slots: boolean;
-  rate_windows?: unknown;
 }
 
 export interface BookCourtPhoto {
@@ -57,6 +57,7 @@ export interface BookCourt {
   photo: string | null;
   photos?: BookCourtPhoto[];
   price_per_hour: number;
+  rate_windows?: unknown;
   peak_multiplier: number | null;
   status: string;
   sort: number | null;
@@ -223,7 +224,7 @@ export async function fetchVenues(): Promise<VenueCard[]> {
     ),
     req<unknown>(
       readItems('book_courts', {
-        fields: ['id', 'tenant', 'price_per_hour'],
+        fields: ['id', 'tenant', 'price_per_hour', 'rate_windows'],
         filter: { status: { _eq: 'active' }, tenant: { status: { _eq: 'active' } } },
         limit: 500,
       }),
@@ -237,11 +238,12 @@ export async function fetchVenues(): Promise<VenueCard[]> {
     ),
   ]);
   const byTenant = new Map<string, { count: number; min: number }>();
-  for (const c of (Array.isArray(courts) ? courts : []) as { tenant: string; price_per_hour: string | number }[]) {
+  for (const c of (Array.isArray(courts) ? courts : []) as { tenant: string; price_per_hour: string | number; rate_windows?: unknown }[]) {
     const p = Number(c.price_per_hour) || 0;
+    const rates = [p, ...parseRateWindows(c.rate_windows).map((w) => w.rate)];
     const cur = byTenant.get(c.tenant) ?? { count: 0, min: Infinity };
     cur.count += 1;
-    cur.min = Math.min(cur.min, p);
+    cur.min = Math.min(cur.min, ...rates);
     byTenant.set(c.tenant, cur);
   }
   const paymentCount = new Map<string, number>();
@@ -270,7 +272,7 @@ export async function fetchVenueBySlug(slug: string): Promise<BookTenant | null>
         'slot_minutes', 'min_duration', 'max_duration', 'buffer_minutes',
         'cancel_cutoff_hours', 'auto_confirm_payments',
         'refund_policy', 'payment_timeout_minutes',
-        'allow_non_contiguous_slots', 'rate_windows'],
+        'allow_non_contiguous_slots'],
       // suspended venues are returned so pages can show "temporarily
       // unavailable" instead of "not found"; pending stays hidden
       filter: { slug: { _eq: slug }, status: { _in: ['active', 'suspended'] } },
@@ -337,7 +339,7 @@ export async function fetchVenueBundle(slug: string) {
     usable ? Promise.resolve(usable.tenant) : fetchVenueBySlug(slug),
     req<unknown>(readItems('book_courts', {
       fields: ['id', 'tenant', 'name', 'sport', 'surface', 'description', 'photo',
-        'price_per_hour', 'peak_multiplier', 'status', 'sort'],
+        'price_per_hour', 'rate_windows', 'peak_multiplier', 'status', 'sort'],
       filter: { tenant: tenantSlug, status: { _eq: 'active' } },
       sort: ['sort', 'name'], limit: 100,
     })),

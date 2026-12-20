@@ -34,11 +34,11 @@ const PERMS = [
      'payment_name', 'payment_qr',
      'timezone', 'currency', 'slot_minutes', 'min_duration', 'max_duration',
      'buffer_minutes', 'cancel_cutoff_hours', 'auto_confirm_payments',
-     'refund_policy', 'payment_timeout_minutes', 'rate_windows',
+     'refund_policy', 'payment_timeout_minutes',
      'allow_non_contiguous_slots']],
   ['book_courts', { status: { _eq: 'active' }, ...ACTIVE_VENUE },
     ['id', 'tenant', 'name', 'sport', 'surface', 'description', 'photo',
-     'price_per_hour', 'peak_multiplier', 'status', 'sort']],
+     'price_per_hour', 'rate_windows', 'peak_multiplier', 'status', 'sort']],
   // gallery: scoped via court → active court under active venue
   ['book_court_photos',
     { court: { status: { _eq: 'active' }, tenant: { status: { _eq: 'active' } } } },
