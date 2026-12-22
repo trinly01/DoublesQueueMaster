@@ -36,3 +36,4 @@ yarn-error.log*
 
 # local migration backups (contain user data)
 .tmp-book-uuid/
+.tmp-analysis/

@@ -14,6 +14,7 @@ import { LocalStorage } from 'quasar';
 import { likhaClient, LIKHA_URL } from 'src/services/likhaClient';
 import { readItems, readMe } from '@likha-erp/likha-sdk';
 import {
+  appendFilterParams,
   buildCoachListQuery,
   type CoachArea,
   type CoachListParams,
@@ -175,22 +176,8 @@ export async function fetchCoachesPage(params: CoachListParams): Promise<CoachLi
   const q = buildCoachListQuery(params);
   const usp = new URLSearchParams();
   for (const f of LIST_FIELDS) usp.append('fields[]', f);
-  usp.set('filter[status][_eq]', 'published');
-  const areaIdx = q.filter.area_index as
-    | { area_code?: { _eq: string }; province_code?: { _eq: string } }
-    | undefined;
-  if (areaIdx?.area_code) usp.set('filter[area_index][area_code][_eq]', areaIdx.area_code._eq);
-  else if (areaIdx?.province_code) usp.set('filter[area_index][province_code][_eq]', areaIdx.province_code._eq);
-  const userFilter = q.filter.user as { last_payment?: { _gte: string } } | undefined;
-  if (userFilter?.last_payment) {
-    usp.set('filter[user][last_payment][_gte]', userFilter.last_payment._gte);
-  }
-  const ors = q.filter._or as Record<string, { _icontains: string }>[] | undefined;
-  if (ors) {
-    ors.forEach((clause, i) => {
-      const field = Object.keys(clause)[0];
-      usp.set(`filter[_or][${i}][${field}][_icontains]`, clause[field]._icontains);
-    });
+  for (const [key, val] of Object.entries(q.filter)) {
+    appendFilterParams(usp, `filter[${key}]`, val);
   }
   q.sort.forEach((s) => usp.append('sort[]', s));
   usp.set('page', String(q.page));

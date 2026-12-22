@@ -182,7 +182,9 @@ const sort = ref<CoachSort>('name');
 const verifiedOnly = ref(false);
 const sortOptions = [
   { label: 'Name A–Z', value: 'name' },
-  { label: 'Highest rated', value: 'rating' },
+  { label: 'Best reviews', value: 'rating' },
+  { label: 'Highest DUPR', value: 'dupr' },
+  { label: 'Highest in-app rating', value: 'internal' },
   { label: 'Newest', value: 'newest' },
 ];
 

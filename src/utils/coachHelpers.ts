@@ -47,7 +47,7 @@ export function provincesOf(areas: CoachArea[] | null | undefined): string[] {
 }
 
 // ---------- directory query construction ----------
-export type CoachSort = 'name' | 'rating' | 'newest';
+export type CoachSort = 'name' | 'rating' | 'newest' | 'dupr' | 'internal';
 
 export interface CoachListParams {
   page: number;
@@ -89,8 +89,18 @@ export function buildCoachListQuery(p: CoachListParams): {
       { credentials: { _icontains: q } },
     ];
   }
+  const userFilter: Record<string, unknown> = {};
   if (p.proSince) {
-    filter.user = { last_payment: { _gte: p.proSince } };
+    userFilter.last_payment = { _gte: p.proSince };
+  }
+  if (p.sort === 'dupr') {
+    // DESC sort puts NULLs first in postgres — DUPR-less coaches would float
+    // to the top. You cannot rank by a rating someone does not have, so the
+    // sort legitimately narrows to DUPR-connected coaches instead.
+    userFilter.dupr_doubles_rating = { _nnull: true };
+  }
+  if (Object.keys(userFilter).length) {
+    filter.user = userFilter;
   }
   const sortMap: Record<CoachSort, string[]> = {
     // rating_avg is 0 (never null) when reviewless — unrated sink correctly.
@@ -98,6 +108,10 @@ export function buildCoachListQuery(p: CoachListParams): {
     rating: ['-rating_avg', '-review_count', 'display_name'],
     newest: ['-published_at', 'display_name'],
     name: ['display_name'],
+    // nested m2o sorts — Directus joins the user row. internal rating is never
+    // null so every coach ranks; dupr relies on the _nnull filter above.
+    dupr: ['-user.dupr_doubles_rating', 'display_name'],
+    internal: ['-user.rating', 'display_name'],
   };
   return {
     filter,
@@ -108,6 +122,29 @@ export function buildCoachListQuery(p: CoachListParams): {
 }
 
 // ---------- ratings ----------
+/**
+ * Append a Directus filter object to query params, recursively:
+ * nested objects → filter[a][b], arrays → filter[key][0], scalars stringified.
+ * Produces exactly the shapes the directory uses: filter[status][_eq],
+ * filter[area_index][area_code][_eq], filter[user][last_payment][_gte],
+ * filter[_or][0][display_name][_icontains]. Generic so new filter dimensions
+ * cannot silently drop at the serialization layer again.
+ */
+export function appendFilterParams(
+  usp: URLSearchParams,
+  prefix: string,
+  val: unknown,
+): void {
+  if (val && typeof val === 'object') {
+    const entries = Array.isArray(val)
+      ? val.map((v, i) => [String(i), v] as const)
+      : Object.entries(val as Record<string, unknown>);
+    for (const [k, v] of entries) appendFilterParams(usp, `${prefix}[${k}]`, v);
+    return;
+  }
+  usp.set(prefix, String(val));
+}
+
 export interface CoachRatingInput {
   duprDoubles: number | null | undefined;
   internalRating: number | null | undefined;

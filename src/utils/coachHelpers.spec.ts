@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  appendFilterParams,
   parseCredentials,
   coachAreaLabel,
   areasSummary,
@@ -84,6 +85,26 @@ describe('buildCoachListQuery', () => {
     expect(buildCoachListQuery({ page: 1, perPage: 24, sort: 'rating' }).sort).toEqual(['-rating_avg', '-review_count', 'display_name']);
     expect(buildCoachListQuery({ page: 1, perPage: 24, sort: 'newest' }).sort).toEqual(['-published_at', 'display_name']);
     expect(buildCoachListQuery({ page: 1, perPage: 24, sort: 'name' }).sort).toEqual(['display_name']);
+    expect(buildCoachListQuery({ page: 1, perPage: 24, sort: 'dupr' }).sort).toEqual(['-user.dupr_doubles_rating', 'display_name']);
+    expect(buildCoachListQuery({ page: 1, perPage: 24, sort: 'internal' }).sort).toEqual(['-user.rating', 'display_name']);
+  });
+
+  it('dupr sort narrows to dupr-connected coaches (nulls would float on DESC)', () => {
+    const q = buildCoachListQuery({ page: 1, perPage: 24, sort: 'dupr' });
+    expect(q.filter.user).toEqual({ dupr_doubles_rating: { _nnull: true } });
+  });
+
+  it('internal sort does not narrow the set', () => {
+    const q = buildCoachListQuery({ page: 1, perPage: 24, sort: 'internal' });
+    expect(q.filter.user).toBeUndefined();
+  });
+
+  it('dupr sort composes with the verified filter in one user object', () => {
+    const q = buildCoachListQuery({ page: 1, perPage: 24, sort: 'dupr', proSince: '2026-01-01T00:00:00Z' });
+    expect(q.filter.user).toEqual({
+      last_payment: { _gte: '2026-01-01T00:00:00Z' },
+      dupr_doubles_rating: { _nnull: true },
+    });
   });
   it('rating sort sinks unrated via review_count tiebreak', () => {
     // documents the contract: rating_avg is 0 when reviewless (never null),
@@ -151,5 +172,37 @@ describe('review formatting', () => {
     expect(reviewDateLabel('2025-12-01T10:00:00Z')).toMatch(/Dec 2025/);
     expect(reviewDateLabel(null)).toBe('');
     expect(reviewDateLabel('garbage')).toBe('');
+  });
+});
+
+describe('appendFilterParams', () => {
+  function serialize(filter: Record<string, unknown>): URLSearchParams {
+    const usp = new URLSearchParams();
+    for (const [key, val] of Object.entries(filter)) {
+      appendFilterParams(usp, `filter[${key}]`, val);
+    }
+    return usp;
+  }
+
+  it('serializes every filter dimension the builder produces', () => {
+    const q = buildCoachListQuery({
+      page: 1, perPage: 24, sort: 'dupr',
+      proSince: '2026-01-01T00:00:00Z', search: 'ria', areaCode: '012345',
+    });
+    const usp = serialize(q.filter);
+    expect(usp.get('filter[status][_eq]')).toBe('published');
+    expect(usp.get('filter[area_index][area_code][_eq]')).toBe('012345');
+    // the regression: nested user filters must not silently drop
+    expect(usp.get('filter[user][dupr_doubles_rating][_nnull]')).toBe('true');
+    expect(usp.get('filter[user][last_payment][_gte]')).toBe('2026-01-01T00:00:00Z');
+    expect(usp.get('filter[_or][0][display_name][_icontains]')).toBe('ria');
+    expect(usp.get('filter[_or][2][credentials][_icontains]')).toBe('ria');
+  });
+
+  it('serializes province-only queries identically to the old manual shape', () => {
+    const q = buildCoachListQuery({ page: 1, perPage: 24, provinceCode: '130000000' });
+    const usp = serialize(q.filter);
+    expect(usp.get('filter[area_index][province_code][_eq]')).toBe('130000000');
+    expect(usp.get('filter[area_index][area_code][_eq]')).toBeNull();
   });
 });
