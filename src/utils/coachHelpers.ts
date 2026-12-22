@@ -174,10 +174,15 @@ export function coachRatingDisplay(
     // compliance mode on (production): converted generic scale, never raw
     // Dink Points. mode off (non-partner envs): raw points, matching the
     // private profile page's behavior.
-    const value = input.hideInternalRating
-      ? toDuprScale(input.internalRating).toFixed(2)
-      : String(Math.round(input.internalRating));
-    return { kind: 'internal', label: 'Rating', value };
+    if (input.hideInternalRating) {
+      const scaled = toDuprScale(input.internalRating);
+      // the beginner seed (1400) converts to exactly 3.0 — showing it carries
+      // no signal beyond "no rated games yet", and below-seed conversions
+      // are worse. Suppress the chip at or under the baseline.
+      if (Math.round(scaled * 100) / 100 <= 3) return { kind: 'none', label: '', value: '' };
+      return { kind: 'internal', label: 'Rating', value: scaled.toFixed(2) };
+    }
+    return { kind: 'internal', label: 'Rating', value: String(Math.round(input.internalRating)) };
   }
   return { kind: 'none', label: '', value: '' };
 }

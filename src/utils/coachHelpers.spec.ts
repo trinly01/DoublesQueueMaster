@@ -153,6 +153,24 @@ describe('coachRatingDisplay', () => {
   it('nothing when neither exists', () => {
     expect(coachRatingDisplay({ duprDoubles: null, internalRating: null, hideInternalRating: true }, scale).kind).toBe('none');
   });
+  it('hides the internal chip at or below the 3.0 baseline seed conversion', () => {
+    // real conversion shape: beginner seed 1400 -> exactly 3.0, 220 points per unit
+    const realScale = (n: number) => Math.min(8, Math.max(2, 3.0 + (n - 1400) / 220));
+    expect(coachRatingDisplay({ duprDoubles: null, internalRating: 1400, hideInternalRating: true }, realScale).kind).toBe('none');
+    expect(coachRatingDisplay({ duprDoubles: null, internalRating: 1300, hideInternalRating: true }, realScale).kind).toBe('none');
+    expect(coachRatingDisplay({ duprDoubles: null, internalRating: 1000, hideInternalRating: true }, realScale).kind).toBe('none');
+  });
+  it('shows the internal chip above the baseline', () => {
+    const realScale = (n: number) => Math.min(8, Math.max(2, 3.0 + (n - 1400) / 220));
+    const r = coachRatingDisplay({ duprDoubles: null, internalRating: 1500, hideInternalRating: true }, realScale);
+    expect(r.kind).toBe('internal');
+    expect(r.value).toBe('3.45');
+  });
+  it('raw mode (non-compliance) is unaffected by the baseline rule', () => {
+    const r = coachRatingDisplay({ duprDoubles: null, internalRating: 1400, hideInternalRating: false }, scale);
+    expect(r.kind).toBe('internal');
+    expect(r.value).toBe('1400');
+  });
 });
 
 describe('review formatting', () => {
