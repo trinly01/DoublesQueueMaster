@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   fetchCoachesPage,
   fetchMyCoachProfile,
@@ -170,6 +170,7 @@ defineOptions({ name: 'CoachesPage' });
 
 const PER_PAGE = 24;
 const router = useRouter();
+const route = useRoute();
 
 const rows = ref<CoachProfileRow[]>([]);
 const total = ref(0);
@@ -180,6 +181,36 @@ const province = ref<string | null>(null);
 const areaCode = ref<string | null>(null);
 const sort = ref<CoachSort>('name');
 const verifiedOnly = ref(false);
+
+// restore filter state from the URL — filtered views are shareable links
+{
+  const q = route.query;
+  const str = (key: string) => {
+    const v = q[key];
+    return typeof v === 'string' && v ? v : null;
+  };
+  if (str('q')) search.value = str('q') ?? '';
+  province.value = str('province');
+  areaCode.value = str('city');
+  if (q.verified === '1') verifiedOnly.value = true;
+  const validSorts: CoachSort[] = ['name', 'rating', 'dupr', 'internal', 'newest'];
+  if (str('sort') && validSorts.includes(str('sort') as CoachSort)) sort.value = str('sort') as CoachSort;
+  const p0 = Number.parseInt(str('page') ?? '', 10);
+  if (Number.isFinite(p0) && p0 > 1) page.value = p0;
+}
+
+/** mirror the current filter state into the URL (replace, not push —
+ * refining a search should not bury the back button) */
+function syncUrl() {
+  const query: Record<string, string> = {};
+  if (search.value.trim()) query.q = search.value.trim();
+  if (province.value) query.province = province.value;
+  if (areaCode.value) query.city = areaCode.value;
+  if (verifiedOnly.value) query.verified = '1';
+  if (sort.value !== 'name') query.sort = sort.value;
+  if (page.value > 1) query.page = String(page.value);
+  void router.replace({ query }).catch(() => { /* redundant navigation is fine */ });
+}
 const sortOptions = [
   { label: 'Name A–Z', value: 'name' },
   { label: 'Best reviews', value: 'rating' },
@@ -263,6 +294,7 @@ async function load() {
       : null,
   });
   if (seq !== fetchSeq) return; // superseded by a newer filter change
+  syncUrl();
   rows.value = result.rows;
   total.value = result.total;
   loading.value = false;
@@ -345,6 +377,12 @@ onMounted(async () => {
     psgc.value = data;
     allProvinces.value = data.provinces;
     provinceOptions.value = data.provinces;
+    // a province arriving via share link needs its city list restored too,
+    // otherwise the city combobox can't label a shared ?city= selection
+    if (province.value) {
+      allCities.value = data.byProvince.get(province.value) ?? [];
+      cityOptions.value = allCities.value;
+    }
   });
   void fetchPublicDuprSettings().then((s) => {
     if (s) hideInternal.value = !!s.hide_internal_rating;
