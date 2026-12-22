@@ -126,7 +126,7 @@ const features = [
   {
     icon: 'school',
     title: 'Free coach listings',
-    desc: 'Coaches publish their own profile in minutes — areas, bio, credentials — reviewed before going live.',
+    desc: 'Coaches publish their own profile in minutes — areas, bio, credentials — live the moment they publish.',
   },
 ];
 </script>

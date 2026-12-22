@@ -249,9 +249,9 @@ const statusBody = computed(() => {
   switch (profile.value?.status) {
     case 'pending_review': return 'An admin will review your profile before it appears in the directory.';
     case 'rejected': return 'Fix the issues below and resubmit.';
-    case 'unpublished': return 'Your profile is hidden from the directory. Resubmit to publish it again.';
+    case 'unpublished': return 'Your profile is hidden from the directory. Republish to list it again.';
     case 'published': return '';
-    default: return 'Your profile is not visible yet. Submit it for review when ready.';
+    default: return 'Your profile is not visible yet. Publish it when ready.';
   }
 });
 
@@ -264,8 +264,8 @@ function subscribe() {
 const showSubmit = computed(() => profile.value?.status !== 'published');
 const submitLabel = computed(() =>
   profile.value?.status === 'unpublished' || profile.value?.status === 'rejected'
-    ? 'Resubmit for review'
-    : 'Submit for review',
+    ? 'Republish'
+    : 'Publish listing',
 );
 
 // ---- area picker ----
@@ -348,7 +348,7 @@ async function save(action: 'save' | 'submit') {
   }
   $q.notify({
     type: 'positive',
-    message: action === 'submit' ? 'Submitted for review' : 'Saved',
+    message: action === 'submit' ? 'Your coach profile is live' : 'Saved',
     timeout: 1500,
   });
   await reloadProfile();

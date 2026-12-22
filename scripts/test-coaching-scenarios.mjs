@@ -155,15 +155,13 @@ async function main() {
   // ---- submit flow ----
   console.log('\n== SUBMIT ==');
   const sub = await callFlow(saveUrl, { ...fullPayload([MAKATI, TAGUIG]), action: 'submit' }, coachTok);
-  check('U1 submit succeeds → pending_review', sub.json?.ok === true && sub.json.status === 'pending_review', `got ${sub.status} ${sub.json.status} ${JSON.stringify(sub.json).slice(0,120)}`);
+  check('U1 submit succeeds → published (auto-approved)', sub.json?.ok === true && sub.json.status === 'published', `got ${sub.status} ${sub.json.status} ${JSON.stringify(sub.json).slice(0,120)}`);
   check('U2 slug minted', typeof sub.json.slug === 'string' && sub.json.slug.length > 8, sub.json.slug);
   const slug = sub.json.slug;
 
-  // ---- admin publishes ----
+  // auto-approved — no admin step; just resolve the profile id
   const profRows = await api('GET', `/items/coach_profiles?filter[user][_eq]=${coachUid}&fields=id`, null, TOKEN);
   const profId = profRows[0].id;
-  await api('PATCH', `/items/coach_profiles/${profId}`, { status: 'published', published_at: new Date().toISOString() }, TOKEN);
-  console.log(`   admin published ${profId} slug=${slug}`);
 
   // ---- public read surface ----
   console.log('\n== PUBLIC READ (guest) ==');
@@ -218,35 +216,45 @@ async function main() {
   const guestReview = await callFlow(reviewUrl, { coachId: profId, rating: 5 }, null);
   check('R2 guest review blocked', guestReview.json?.ok === false, `got ${guestReview.status}`);
 
+  // pollution-tolerant: real users review this fixture in production, so assertions
+  // are delta-based. start deterministic — remove any prior row from OUR reviewer.
+  await callFlow(reviewUrl, { coachId: profId, action: 'delete' }, reviewerTok);
+  const baseProf = await api('GET', `/items/coach_profiles/${profId}?fields=review_count,rating_avg`, null, TOKEN);
+  const C0 = Number(baseProf.review_count) || 0;
+  const A0 = Number(baseProf.rating_avg) || 0;
+  const close = (a, b) => Math.abs(Number(a) - b) < 0.001;
+  const avgAfter = (rating) => (A0 * C0 + rating) / (C0 + 1);
+
   const rev1 = await callFlow(reviewUrl, { coachId: profId, rating: 4, comment: 'Solid fundamentals coaching.' }, reviewerTok);
   check('R3 review submit succeeds', rev1.json?.ok === true, `got ${rev1.status} ${JSON.stringify(rev1.json).slice(0, 150)}`);
-  check('R4 aggregates computed', rev1.json.review_count === 1 && rev1.json.rating_avg === 4, `count=${rev1.json.review_count} avg=${rev1.json.rating_avg}`);
+  check('R4 aggregates computed', rev1.json.review_count === C0 + 1 && close(rev1.json.rating_avg, avgAfter(4)), `count=${rev1.json.review_count} (base ${C0}) avg=${rev1.json.rating_avg} want~${avgAfter(4).toFixed(3)}`);
 
   const rev2 = await callFlow(reviewUrl, { coachId: profId, rating: 5, comment: 'Updated: even better.' }, reviewerTok);
-  check('R5 second submit updates not duplicates', rev2.json?.ok === true && rev2.json.review_count === 1 && rev2.json.rating_avg === 5, `count=${rev2.json.review_count} avg=${rev2.json.rating_avg}`);
+  check('R5 second submit updates not duplicates', rev2.json?.ok === true && rev2.json.review_count === C0 + 1 && close(rev2.json.rating_avg, avgAfter(5)), `count=${rev2.json.review_count} avg=${rev2.json.rating_avg}`);
   const allRevs = await api('GET', `/items/coach_reviews?filter[coach][_eq]=${profId}`, null, TOKEN);
-  check('R6 exactly one review row', allRevs.length === 1, `rows=${allRevs.length}`);
-  check('R7 reviewer_name privacy shape', /^Ria R\.$/.test(allRevs[0]?.reviewer_name || ''), allRevs[0]?.reviewer_name);
+  const riaRows = allRevs.filter((r) => r.reviewer_name === 'Ria R.');
+  check('R6 exactly one review row per user', riaRows.length === 1, `ria rows=${riaRows.length} total=${allRevs.length}`);
+  check('R7 reviewer_name privacy shape', /^Ria R\.$/.test(riaRows[0]?.reviewer_name || ''), riaRows[0]?.reviewer_name);
 
   const profAfter = await api('GET', `/items/coach_profiles/${profId}?fields=review_count,rating_avg`, null, TOKEN);
-  check('R8 denormalized aggregates on profile', profAfter.review_count === 1 && Number(profAfter.rating_avg) === 5, JSON.stringify(profAfter));
+  check('R8 denormalized aggregates on profile', profAfter.review_count === C0 + 1 && close(profAfter.rating_avg, avgAfter(5)), JSON.stringify(profAfter));
 
   // guest read of review: reviewer_name yes. Real client field list (no user) —
   // then prove the user field is entirely forbidden for guests (whole query 403s)
   const guestRev = await api('GET', `/items/coach_reviews?filter[coach][_eq]=${profId}&fields=id,reviewer_name,rating,comment`, null, null, true);
-  const gRev = (guestRev.json?.data || [])[0];
+  const gRev = (guestRev.json?.data || []).find((r) => r.reviewer_name === 'Ria R.');
   check('R9 guest reads review content', !!gRev && gRev.rating === 5, (JSON.stringify(gRev) || '').slice(0, 150));
   const guestRevUser = await api('GET', `/items/coach_reviews?filter[coach][_eq]=${profId}&fields=id,user`, null, null, true);
   const userForbidden = guestRevUser.status === 403 || ((guestRevUser.json?.data || [])[0] && !(guestRevUser.json.data[0].user));
   check('R10 guest cannot see reviewer user id', !!userForbidden, `status=${guestRevUser.status}`);
   const playerRev = await api('GET', `/items/coach_reviews?filter[coach][_eq]=${profId}&fields=id,user,rating`, null, reviewerTok, true);
-  const pRev = (playerRev.json?.data || [])[0];
-  check('R11 player sees user id (own-review detection)', pRev?.user === reviewerUid, (JSON.stringify(pRev) || ''));
+  const pRev = (playerRev.json?.data || []).find((r) => r.user === reviewerUid);
+  check('R11 player sees user id (own-review detection)', !!pRev, (JSON.stringify(pRev) || ''));
 
   const revDel = await callFlow(reviewUrl, { coachId: profId, action: 'delete' }, reviewerTok);
-  check('R12 delete own review', revDel.json?.ok === true && revDel.json.review_count === 0, `got ${revDel.status} count=${revDel.json?.review_count}`);
+  check('R12 delete own review', revDel.json?.ok === true && revDel.json.review_count === C0, `got ${revDel.status} count=${revDel.json?.review_count} want=${C0}`);
   const profAfterDel = await api('GET', `/items/coach_profiles/${profId}?fields=review_count,rating_avg`, null, TOKEN);
-  check('R13 aggregates reset to zero', profAfterDel.review_count === 0 && Number(profAfterDel.rating_avg) === 0, JSON.stringify(profAfterDel));
+  check('R13 aggregates return to baseline', profAfterDel.review_count === C0 && close(profAfterDel.rating_avg, C0 ? A0 : 0), JSON.stringify(profAfterDel));
   // restore a review for fixture completeness
   await callFlow(reviewUrl, { coachId: profId, rating: 4, comment: 'Restored fixture review.' }, reviewerTok);
 

@@ -117,8 +117,8 @@ const saveDecide = {
     let new_status = null;   // null = keep existing
     let submitted = false;
     if (data.validate.action === 'submit') {
-      if (status !== 'published' && status !== 'pending_review') {
-        new_status = 'pending_review';
+      if (status !== 'published') {
+        new_status = 'published';
         submitted = true;
       }
     }
@@ -153,11 +153,13 @@ const saveWrite = {
      ins AS (
        INSERT INTO coach_profiles ("user", display_name, headline, bio, credentials,
          contact_phone, contact_email, accepting_students, areas, status, slug,
-         submitted_at, date_created, date_updated)
+         submitted_at, published_at, date_created, date_updated)
        SELECT i.uid, i.display_name, i.headline, i.bio, i.credentials,
          i.contact_phone, i.contact_email, i.accepting, i.areas,
          COALESCE(i.new_status, 'draft'), i.new_slug,
-         CASE WHEN i.submitted THEN now() ELSE NULL END, now(), now()
+         CASE WHEN i.submitted THEN now() ELSE NULL END,
+         CASE WHEN i.new_status = 'published' THEN now() ELSE NULL END,
+         now(), now()
        FROM input i
        WHERE i.ok AND NOT EXISTS (SELECT 1 FROM existing)
        RETURNING id
@@ -171,6 +173,7 @@ const saveWrite = {
          status = COALESCE(i.new_status, cp.status),
          slug = COALESCE(i.new_slug, cp.slug),
          submitted_at = CASE WHEN i.submitted THEN now() ELSE cp.submitted_at END,
+         published_at = CASE WHEN i.new_status = 'published' AND cp.status IS DISTINCT FROM 'published' THEN now() ELSE cp.published_at END,
          date_updated = now()
        FROM input i
        WHERE cp."user" = i.uid AND i.ok AND EXISTS (SELECT 1 FROM existing)
