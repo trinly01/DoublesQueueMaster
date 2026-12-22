@@ -366,6 +366,7 @@ export interface VenueTrendSlotLike {
 }
 
 export interface VenueTrendPaymentLike extends AdminPaymentLike {
+  booking?: string | { id?: string | null; status?: string | null } | null;
   paid_at?: string | null;
   date_created?: string | null;
 }
@@ -429,6 +430,10 @@ export function venueTrendSeries(
 
   for (const payment of paymentRows) {
     if (payment.status !== 'paid') continue;
+    // cancelled/rejected/expired bookings did not happen — their payments are
+    // refunds or voids in practice, not revenue
+    const pb = payment.booking;
+    if (pb && typeof pb === 'object' && pb.status && TREND_INACTIVE_BOOKING_STATUSES.has(pb.status)) continue;
     const date = timestampDate(payment.paid_at ?? payment.date_created);
     if (!date) continue;
     const point = byDate.get(date);

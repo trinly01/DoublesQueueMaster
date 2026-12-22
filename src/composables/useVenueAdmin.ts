@@ -457,7 +457,7 @@ export async function fetchVenueTrends(
 
   const paymentRowsPromise = req<unknown>(
     readItems('book_payments', {
-      fields: ['id', 'booking', 'amount', 'status', 'paid_at', 'date_created'],
+      fields: ['id', 'booking.id', 'booking.status', 'amount', 'status', 'paid_at', 'date_created'],
       filter: {
         booking: { tenant: { _eq: tenantId } },
         status: { _eq: 'paid' },
@@ -533,16 +533,23 @@ export async function saveInternalNotes(bookingId: string, notes: string): Promi
 /** Cash/manual payment received at the desk: settle the payment row, confirm
  * held slots, then confirm the booking. The final booking update is last so
  * customer-facing status/mail only happen after the operational state is ready. */
-export async function markBookingPaidManually(booking: AdminBooking): Promise<void> {
-  const amount = Number(booking.total ?? booking.subtotal ?? 0) ||
+export function bookingSuggestedAmount(booking: AdminBooking): number {
+  return Number(booking.total ?? booking.subtotal ?? 0) ||
     (booking.slots ?? []).reduce((sum, s) => sum + (Number(s.price) || 0), 0);
+}
+
+export async function markBookingPaidManually(booking: AdminBooking, amountOverride?: number): Promise<void> {
+  const suggested = bookingSuggestedAmount(booking);
+  const amount = amountOverride != null && Number.isFinite(amountOverride)
+    ? Math.max(0, Math.round(amountOverride * 100) / 100)
+    : suggested;
   const payment = (booking.payments ?? [])[0];
   if (payment) {
     await req<unknown>(
       updateItem('book_payments', payment.id, {
         status: 'paid',
         method: payment.method || 'cash',
-        amount: Number(payment.amount) || amount,
+        amount: amountOverride != null ? amount : (Number(payment.amount) || amount),
         paid_at: payment.paid_at || new Date().toISOString(),
       }),
     );

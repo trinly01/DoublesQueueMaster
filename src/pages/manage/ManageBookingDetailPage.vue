@@ -165,6 +165,11 @@
             />
             <q-btn
               v-if="canCancelBooking(booking)"
+              outline rounded color="primary" icon="edit_calendar" label="Change time"
+              @click="confirmRebook"
+            />
+            <q-btn
+              v-if="canCancelBooking(booking)"
               outline rounded color="negative" icon="cancel" label="Cancel booking"
               @click="confirmCancel"
             />
@@ -177,11 +182,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useQuasar } from 'quasar';
 import ManageProofCard from 'src/components/manage/ManageProofCard.vue';
 import { fileUrl, peso, todayStr } from 'src/composables/useBooking';
 import {
+  bookingSuggestedAmount,
   fetchAdminBooking,
   fetchAdminCourts,
   markBookingPaidManually,
@@ -209,6 +215,7 @@ import type { BookSlot } from 'src/composables/useBooking';
 defineOptions({ name: 'ManageBookingDetailPage' });
 
 const route = useRoute();
+const router = useRouter();
 const $q = useQuasar();
 const { notify } = useNotify();
 const { activeVenueId } = useVenueAdmin();
@@ -343,6 +350,42 @@ function confirmNoShow() {
   }).onOk(() => void performStatus('no_show'));
 }
 
+function confirmRebook() {
+  if (!booking.value) return;
+  $q.dialog({
+    title: 'Change time / rebook?',
+    message: 'This cancels the current booking, releases its slots, and opens the walk-in form pre-filled with this customer and payment. Pick the new schedule there — nothing is final until you submit it.',
+    cancel: { label: 'Back', flat: true, color: 'grey' },
+    ok: { label: 'Cancel and rebook', color: 'primary' },
+  }).onOk(async () => {
+    if (!booking.value) return;
+    try {
+      const b = booking.value;
+      await updateBookingStatus(b.id, 'cancelled', 'Rebooked — replaced by staff with a new schedule');
+      const firstSlot = [...visibleSlots(b.slots ?? [])]
+        .sort((x, y) => `${x.date}T${x.start_time}`.localeCompare(`${y.date}T${y.start_time}`))[0];
+      const paid = (b.payments ?? []).find((pay) => pay.status === 'paid') ?? (b.payments ?? [])[0];
+      const query: Record<string, string> = {
+        rebook: b.ref ?? b.id,
+        name: b.customer_name ?? '',
+        amount: String(Number(paid?.amount ?? b.total ?? 0) || 0),
+      };
+      if (b.customer_phone) query.phone = b.customer_phone;
+      if (b.customer_email) query.email = b.customer_email;
+      if (paid?.method) query.method = paid.method;
+      if (firstSlot) {
+        query.date = firstSlot.date ?? '';
+        query.court = typeof firstSlot.court === 'string' ? firstSlot.court : '';
+      }
+      notify({ type: 'info', message: 'Original booking cancelled — pick the new schedule' });
+      void router.push({ path: '/manage/walkin', query });
+    } catch (err) {
+      console.error('rebook cancel failed', err);
+      notify({ type: 'negative', message: 'Could not cancel the original booking — nothing was changed' });
+    }
+  });
+}
+
 function confirmCancel() {
   if (!booking.value) return;
   const refundNote = booking.value.payment_status === 'paid'
@@ -368,16 +411,24 @@ function confirmCancel() {
 }
 
 function confirmManualPayment() {
+  if (!booking.value) return;
+  const suggested = bookingSuggestedAmount(booking.value);
   $q.dialog({
     title: 'Payment received?',
-    message: 'Use this when payment was received outside the automated proof flow. The existing payment method will be marked paid, and the booking and slots will be confirmed.',
+    message: `Use this when payment was received outside the automated proof flow. Standard price is ₱${peso(suggested, 2)} — adjust it for discounts, or enter 0 for free/comped sessions (coaching, staff play).`,
+    prompt: { model: String(suggested), type: 'number', label: 'Amount received (₱)' },
     cancel: { label: 'Back', flat: true, color: 'grey' },
     ok: { label: 'Confirm payment', color: 'positive' },
-  }).onOk(async () => {
+  }).onOk(async (entered: string) => {
+    const parsed = Number.parseFloat(entered);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      notify({ type: 'negative', message: 'Enter a valid amount — 0 or more' });
+      return;
+    }
     if (!booking.value) return;
     action.value = 'manual';
     try {
-      await markBookingPaidManually(booking.value);
+      await markBookingPaidManually(booking.value, parsed);
       notify({ type: 'positive', message: 'Payment recorded and booking confirmed' });
       await load(true);
     } catch (err) {

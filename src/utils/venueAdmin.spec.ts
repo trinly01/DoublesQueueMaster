@@ -145,6 +145,19 @@ describe('venueTrendSeries', () => {
     expect(points[12].revenue).toBe(250.5);
     expect(points.reduce((sum, point) => sum + point.revenue, 0)).toBe(650.5);
   });
+
+  it('excludes payments of cancelled/rejected/expired bookings — voids, not revenue', () => {
+    const points = venueTrendSeries([], [
+      { booking: { id: 'b1', status: 'cancelled' }, amount: 400, status: 'paid', paid_at: '2026-12-19T10:00:00' },
+      { booking: { id: 'b2', status: 'expired' }, amount: 400, status: 'paid', paid_at: '2026-12-19T10:00:00' },
+      { booking: { id: 'b3', status: 'rejected' }, amount: 400, status: 'paid', paid_at: '2026-12-19T10:00:00' },
+      { booking: { id: 'b4', status: 'confirmed' }, amount: 400, status: 'paid', paid_at: '2026-12-19T10:00:00' },
+      { booking: { id: 'b5', status: 'no_show' }, amount: 250, status: 'paid', paid_at: '2026-12-19T11:00:00' },
+      { booking: 'b6', amount: 100, status: 'paid', paid_at: '2026-12-19T12:00:00' },
+    ], '2026-12-19', 14);
+    // only confirmed (400) + no_show forfeit (250) + legacy string-shaped booking (100)
+    expect(points[13].revenue).toBe(750);
+  });
 });
 
 

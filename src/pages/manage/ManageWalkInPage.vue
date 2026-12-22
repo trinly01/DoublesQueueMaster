@@ -33,6 +33,11 @@
     </div>
 
     <template v-else>
+      <q-banner v-if="rebookRef" class="manage-card q-mb-md bg-blue-1 text-blue-10" rounded dense>
+        <template #avatar><q-icon name="edit_calendar" /></template>
+        Rebooking <b>{{ rebookRef }}</b> — the original booking was cancelled and its slots released.
+        Customer details and payment are pre-filled below; pick the new schedule and submit.
+      </q-banner>
       <q-card class="manage-card q-mb-md">
         <q-card-section>
           <div class="manage-section-label q-mb-md">1 · When</div>
@@ -151,7 +156,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   overnightEnd,
   closureBlocks,
@@ -189,6 +194,7 @@ import {
 
 defineOptions({ name: 'ManageWalkInPage' });
 
+const route = useRoute();
 const router = useRouter();
 const { notify } = useNotify();
 const { activeVenueId } = useVenueAdmin();
@@ -212,6 +218,7 @@ const paymentMethod = ref('cash');
 const paymentReference = ref('');
 const amount = ref(0);
 const amountDirty = ref(false);
+const rebookRef = ref('');
 
 const paymentOptions = [
   { label: 'Cash', value: 'cash' },
@@ -232,18 +239,25 @@ const newBookingsDisabled = computed(() => venueNewBookingsDisabled(venue.value)
 const selectedCourtRow = computed(() => activeCourts.value.find((c) => c.id === selectedCourt.value) ?? null);
 const selectedCourtName = computed(() => selectedCourtRow.value?.name ?? 'Select a court');
 const slotStep = computed(() => Number(venue.value?.slot_minutes) || 60);
-const durationChoices = computed(() =>
-  durationOptions(
-    slotStep.value,
-    Number(venue.value?.min_duration) || slotStep.value,
-    Number(venue.value?.max_duration) || slotStep.value * 4,
-  ),
-);
-
 const operatingWindow = computed(() => {
   if (!selectedCourt.value || !selectedDate.value) return null;
   const dow = new Date(`${selectedDate.value}T12:00:00`).getDay();
   return hoursFor(hours.value, selectedCourt.value, dow);
+});
+
+const configuredMaxDuration = computed(() => Number(venue.value?.max_duration) || slotStep.value * 4);
+// staff override: the venue-configured max_duration constrains online customers,
+// not the venue team — a customer can book slot-by-slot past it anyway. Staff
+// duration choices extend to the full operating window so long sessions
+// (e.g. 6–11 PM) can be plotted or re-plotted at the desk.
+const durationChoices = computed(() => {
+  const w = operatingWindow.value;
+  const windowLen = w ? w.close - w.open : 0;
+  return durationOptions(
+    slotStep.value,
+    Number(venue.value?.min_duration) || slotStep.value,
+    Math.max(configuredMaxDuration.value, windowLen),
+  );
 });
 
 const startOptions = computed(() => {
@@ -413,9 +427,31 @@ onMounted(async () => {
     courts.value = courtRows;
     hours.value = hourRows;
     closures.value = closureRows;
-    selectedCourt.value = activeCourts.value[0]?.id ?? '';
+    // rebook prefill: staff cancelled a booking and is re-plotting it here —
+    // restore the customer, schedule context and amount carried over
+    const q = route.query;
+    const qStr = (key: string) => {
+      const v = q[key];
+      return typeof v === 'string' ? v : '';
+    };
+    const qCourt = qStr('court');
+    selectedCourt.value = activeCourts.value.find((c) => c.id === qCourt)?.id
+      ?? activeCourts.value[0]?.id ?? '';
+    if (qStr('date')) selectedDate.value = qStr('date');
+    if (qStr('rebook')) rebookRef.value = qStr('rebook');
+    if (qStr('name')) customerName.value = qStr('name');
+    if (qStr('phone')) customerPhone.value = qStr('phone');
+    if (qStr('email')) customerEmail.value = qStr('email');
+    if (qStr('method') && paymentOptions.some((o) => o.value === qStr('method'))) paymentMethod.value = qStr('method');
     selectedDuration.value = durationChoices.value[0] ?? 60;
     amount.value = Math.round(estimatedAmount.value * 100) / 100;
+    if (qStr('amount') !== '') {
+      const carried = Number.parseFloat(qStr('amount'));
+      if (Number.isFinite(carried) && carried >= 0) {
+        amount.value = carried;
+        amountDirty.value = true;
+      }
+    }
     await reloadDaySlots();
   } catch (err) {
     console.error('walk-in form load failed', err);

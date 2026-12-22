@@ -31,7 +31,7 @@
       </div>
       <div class="row justify-between items-center q-mt-sm">
         <span class="text-caption text-grey-6">{{ detailLine }}</span>
-        <span class="text-weight-bold text-accent">₱{{ money(booking.total) }}</span>
+        <span class="text-weight-bold text-accent">₱{{ money(displayAmount) }}</span>
       </div>
     </q-card-section>
   </q-card>
@@ -67,6 +67,17 @@ const schedule = computed(() =>
   bookingTimeSummary(props.booking, (id) => props.courtNames[id] ?? 'Court', props.today || undefined),
 );
 const money = (n: number | string | null | undefined) => peso(n, 2);
+
+// what the customer actually pays — the recorded payment — not the list price.
+// comped/discounted sessions (staff-entered amounts, incl. 0) must not show
+// the full rate or staff think their override was ignored
+const displayAmount = computed(() => {
+  const payments = props.booking.payments ?? [];
+  const paid = payments.filter((p) => p.status === 'paid');
+  if (paid.length) return paid.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  if (payments.length) return Number(payments[0]?.amount) || 0;
+  return props.booking.total;
+});
 const sourceLabel = computed(() => {
   if (props.booking.source === 'walk_in') return 'Walk-in';
   if (props.booking.source === 'phone') return 'Phone';
