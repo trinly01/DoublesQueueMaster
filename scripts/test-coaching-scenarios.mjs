@@ -267,9 +267,11 @@ async function main() {
   const unpub2 = await callFlow(unpublishUrl, {}, coachTok);
   check('X3 double unpublish errors cleanly', unpub2.json?.ok === false, `got ${unpub2.status}`);
 
-  // republish fixture for future runs + leave in published state for UI dev
-  await api('PATCH', `/items/coach_profiles/${profId}`, { status: 'published' }, TOKEN);
-  console.log('   fixture republished for UI development');
+  // end state: draft — the suite resets to draft at the start anyway, and a
+  // published fixture pollutes the real production directory next to actual
+  // coaches. Real coaches exist now, so no UI-dev reason to keep it listed.
+  await api('PATCH', `/items/coach_profiles/${profId}`, { status: 'draft' }, TOKEN);
+  console.log('   fixture reset to draft (keeps the production directory clean)');
 
   console.log(`\n== SUMMARY: ${pass} passed, ${fail} failed ==`);
   if (failures.length) { console.log('failures:', failures.join(' | ')); process.exit(1); }
