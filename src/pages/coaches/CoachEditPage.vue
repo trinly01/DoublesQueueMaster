@@ -46,7 +46,7 @@
           />
         </div>
         <div v-else class="coach-pro-active q-mb-md">
-          <q-icon name="verified" color="blue-7" size="16px" />
+          <q-icon name="verified" color="blue-7" size="18px" />
           <span>Your listing shows the Verified badge — thanks for being Pro.</span>
         </div>
 

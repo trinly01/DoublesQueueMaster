@@ -89,32 +89,31 @@
               <img v-if="avatarUrl(c)" :src="avatarUrl(c)!" alt="" />
               <template v-else>{{ initialOf(c) }}</template>
             </div>
-            <div class="col">
-              <div class="row items-center q-gutter-xs">
-                <span class="text-subtitle1 text-weight-bold">{{ c.display_name }}</span>
+            <div class="col coach-card-body">
+              <div class="row items-center no-wrap q-gutter-xs">
+                <span class="text-subtitle1 text-weight-bold ellipsis">{{ c.display_name }}</span>
                 <CoachVerifiedBadge v-if="isPro(userOf(c))" compact />
+                <span
+                  v-if="Number(c.review_count) > 0"
+                  class="coach-stars-compact coach-stars-clickable"
+                  title="Read reviews"
+                  @click.stop="goCoachReviews(c)"
+                >
+                  <q-icon name="star" color="amber-7" size="14px" />
+                  {{ formatRatingAvg(c.rating_avg) }}
+                  <span class="coach-review-count">({{ c.review_count }})</span>
+                </span>
               </div>
               <div v-if="c.headline" class="text-caption text-grey-7 ellipsis">{{ c.headline }}</div>
-              <div class="coach-chip-row q-mt-xs">
+              <div class="coach-chip-row coach-chip-row--card q-mt-xs">
                 <span v-if="ratingOf(c)" class="coach-rating-chip" :class="`coach-rating-chip--${ratingOf(c)!.kind}`">
                   {{ ratingOf(c)!.label }} {{ ratingOf(c)!.value }}
                 </span>
                 <span v-if="c.accepting_students" class="coach-accepting-pill">Accepting students</span>
-                <span
-                  class="coach-stars-inline coach-stars-clickable"
-                  title="Read reviews"
-                  @click.stop="goCoachReviews(c)"
-                >
-                  <q-rating
-                    :model-value="Number(c.rating_avg) || 0" size="13px" readonly
-                    color="amber-7" color-selected="amber-7" icon="star" :max="5"
-                  />
-                  <span class="coach-review-count">{{ formatReviewCount(c.review_count) }}</span>
+                <span v-if="areasSummary(c.areas)" class="coach-area-inline">
+                  <q-icon name="place" size="13px" color="grey-6" />
+                  <span class="ellipsis">{{ areasSummary(c.areas) }}</span>
                 </span>
-              </div>
-              <div v-if="areasSummary(c.areas)" class="coach-area-line q-mt-xs">
-                <q-icon name="place" size="14px" color="grey-6" />
-                {{ areasSummary(c.areas) }}
               </div>
             </div>
             <q-icon name="chevron_right" color="accent" size="28px" />
@@ -155,7 +154,7 @@ import {
 } from 'src/composables/usePsgcAreas';
 import {
   areasSummary,
-  formatReviewCount,
+  formatRatingAvg,
   coachRatingDisplay,
   type CoachSort,
   type CoachRatingDisplay,
