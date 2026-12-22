@@ -47,7 +47,7 @@
         </q-select>
         <q-chip
           :outline="!verifiedOnly" clickable dense icon="verified"
-          :color="verifiedOnly ? 'blue-7' : 'grey-7'"
+          :color="verifiedOnly ? undefined : 'grey-7'"
           :class="{ 'coach-verified-filter--on': verifiedOnly }"
           class="coach-verified-filter"
           @click="verifiedOnly = !verifiedOnly; onFilterChange()"
@@ -95,7 +95,7 @@
                 <CoachVerifiedBadge v-if="isPro(userOf(c))" compact />
               </div>
               <div v-if="c.headline" class="text-caption text-grey-7 ellipsis">{{ c.headline }}</div>
-              <div class="coach-chip-row coach-chip-row--card q-mt-xs">
+              <div class="coach-chip-row q-mt-xs">
                 <span v-if="ratingOf(c)" class="coach-rating-chip" :class="`coach-rating-chip--${ratingOf(c)!.kind}`">
                   {{ ratingOf(c)!.label }} {{ ratingOf(c)!.value }}
                 </span>
