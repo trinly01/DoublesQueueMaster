@@ -57,6 +57,20 @@ const routes: RouteRecordRaw[] = [
         path: 'play',
         component: () => import('pages/PlayPage.vue'),
       },
+      // ── Coach directory (/coaches) — public, contacts login-gated ─────
+      {
+        path: 'coaches',
+        component: () => import('pages/coaches/CoachesPage.vue'),
+      },
+      {
+        path: 'coaches/:slug',
+        component: () => import('pages/coaches/CoachDetailPage.vue'),
+      },
+      {
+        path: 'coach/edit',
+        component: () => import('pages/coaches/CoachEditPage.vue'),
+        meta: { requiresAuth: true },
+      },
       // ── Court booking (/book) ──────────────────────────────
       {
         path: 'book',

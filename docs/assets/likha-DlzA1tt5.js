@@ -1,1 +1,0 @@
-import{gt as e,mt as t}from"./vendor-DrEZZXAn.js";import{a as n,i as r}from"./likhaClient-CfseyHgX.js";var i=t(async({app:t})=>{if(t.config.globalProperties.$likha=n,r()){let t=e.getItem(`likha-data`);(!t?.expires_at||t.expires_at<Date.now()+6e4)&&n.refresh().catch(()=>{console.warn(`[Boot] Proactive token refresh failed`)})}});export{i as default};

@@ -23,6 +23,16 @@
           flat
           no-caps
           color="white"
+          :label="$q.screen.lt.sm ? '' : 'Find a Coach'"
+          icon="sports_tennis"
+          @click="goCoaches"
+        >
+          <q-tooltip v-if="$q.screen.lt.sm">Find a Coach</q-tooltip>
+        </q-btn>
+        <q-btn
+          flat
+          no-caps
+          color="white"
           :label="$q.screen.lt.sm ? '' : 'Play 3D Game'"
           icon="sports_esports"
           class="play-game-btn"
@@ -52,6 +62,7 @@ const router = useRouter();
 const goLogin = () => router.push('/login');
 const goPlay = () => router.push('/play');
 const goBook = () => router.push('/book');
+const goCoaches = () => router.push('/coaches');
 </script>
 
 <style lang="scss" scoped>

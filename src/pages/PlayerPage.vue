@@ -324,6 +324,15 @@
             @click="router.push('/book')"
           />
           <q-btn
+            label="Find a Coach"
+            icon="sports_tennis"
+            color="accent"
+            rounded
+            outline
+            class="full-width"
+            @click="router.push('/coaches')"
+          />
+          <q-btn
             v-if="venueStaffAccess"
             label="Manage Venue"
             icon="storefront"

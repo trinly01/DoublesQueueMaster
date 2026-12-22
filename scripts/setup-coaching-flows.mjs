@@ -343,7 +343,10 @@ const revSyncAgg = {
          rating_avg = stats.avg,
          date_updated = now()
        FROM input i, (
-         SELECT count(*)::int AS cnt, round(avg(rating)::numeric, 2) AS avg
+         -- COALESCE to 0 (not null): unrated coaches must sink below rated
+         -- ones in ORDER BY rating_avg DESC — Postgres sorts NULLs first in
+         -- DESC, which would put no-review coaches on top
+         SELECT count(*)::int AS cnt, COALESCE(round(avg(rating)::numeric, 2), 0) AS avg
          FROM coach_reviews
          WHERE coach = (SELECT coach FROM input) AND status = 'published'
        ) stats

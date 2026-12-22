@@ -62,7 +62,7 @@ const PERMS = [
   [PUBLIC, 'coach_reviews', { status: { _eq: 'published' }, ...COACH_PUBLISHED },
     ['id', 'coach', 'reviewer_name', 'rating', 'comment', 'date_created']],
   [PUBLIC, 'directus_users', { coach_profiles: { status: { _eq: 'published' } } },
-    ['id', 'first_name', 'last_name', 'avatar', 'rating', 'dupr_id', 'dupr_singles_rating', 'dupr_doubles_rating']],
+    ['id', 'first_name', 'last_name', 'avatar', 'rating', 'dupr_id', 'dupr_singles_rating', 'dupr_doubles_rating', 'last_payment']],
   // flow endpoint discovery — useless without auth, safe for guests
   [PUBLIC, 'coach_settings', {}, ['id', 'save_flow_url', 'unpublish_flow_url', 'review_flow_url']],
   [PLAYER, 'coach_settings', {}, ['id', 'save_flow_url', 'unpublish_flow_url', 'review_flow_url']],

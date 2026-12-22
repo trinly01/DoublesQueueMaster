@@ -167,7 +167,7 @@ async function main() {
 
   // ---- public read surface ----
   console.log('\n== PUBLIC READ (guest) ==');
-  const pubQ = `/items/coach_profiles?filter[status][_eq]=published&fields=id,slug,display_name,areas,review_count,rating_avg&limit=5&meta=filter_count`;
+  const pubQ = '/items/coach_profiles?filter[status][_eq]=published&fields=id,slug,display_name,areas,review_count,rating_avg&limit=5&meta=filter_count';
   const guestList = await api('GET', pubQ, null, null, true);
   const gRows = guestList.json?.data || [];
   const mine = gRows.find((r) => r.slug === slug);
@@ -195,7 +195,7 @@ async function main() {
 
   // area index filtering — the paginated directory query shape
   console.log('\n== AREA INDEX FILTERING ==');
-  const mmFilter = `/items/coach_profiles?filter[status][_eq]=published&filter[area_index][province_code][_eq]=1300000000&fields=id,slug&limit=24&meta=filter_count`;
+  const mmFilter = '/items/coach_profiles?filter[status][_eq]=published&filter[area_index][province_code][_eq]=1300000000&fields=id,slug&limit=24&meta=filter_count';
   const mmRes = await api('GET', mmFilter, null, null, true);
   check('A1 metro manila filter finds coach', (mmRes.json?.data || []).some((r) => r.slug === slug), `rows=${(mmRes.json?.data || []).length} status=${mmRes.status}`);
   const cebuFilter = `/items/coach_profiles?filter[status][_eq]=published&filter[area_index][area_code][_eq]=${CEBU.code}&fields=id,slug&limit=24`;
@@ -246,7 +246,7 @@ async function main() {
   const revDel = await callFlow(reviewUrl, { coachId: profId, action: 'delete' }, reviewerTok);
   check('R12 delete own review', revDel.json?.ok === true && revDel.json.review_count === 0, `got ${revDel.status} count=${revDel.json?.review_count}`);
   const profAfterDel = await api('GET', `/items/coach_profiles/${profId}?fields=review_count,rating_avg`, null, TOKEN);
-  check('R13 aggregates reset to zero/null', profAfterDel.review_count === 0 && profAfterDel.rating_avg === null, JSON.stringify(profAfterDel));
+  check('R13 aggregates reset to zero', profAfterDel.review_count === 0 && Number(profAfterDel.rating_avg) === 0, JSON.stringify(profAfterDel));
   // restore a review for fixture completeness
   await callFlow(reviewUrl, { coachId: profId, rating: 4, comment: 'Restored fixture review.' }, reviewerTok);
 
