@@ -13,6 +13,8 @@
 - **Ratings and stats**: per-player rating history, partners, rivals, and clutch record (games decided by 2 points or less).
 - **Leaderboards**: club, global, and Best Duo rankings.
 - **DUPR integration**: players connect their DUPR account (SSO) to show official ratings in-app; clubs submit completed matches directly to DUPR or export a DUPR-ready CSV; DUPR+ subscription gating for premium sessions.
+- **Court booking**: venues publish one booking link; customers pick court and time on a visual grid with per-court time-based pricing, pay the venue's own GCash/bank account directly, and front-desk staff verify receipts and run walk-ins in the same grid — no double-bookings.
+- **Coach directory**: players search pickleball coaches by province and city/municipality (official PSGC data, nationwide Philippines coverage), compare DUPR or in-app ratings and student reviews, and contact coaches directly — contact details visible only to logged-in players. Coach listings are free and reviewed before publication; an optional Pro subscription adds a Verified badge. No commission on lessons.
 - **Multi-admin sync**: admins and moderators on different devices stay in sync; reset actions are authoritative so stale devices cannot overwrite an active session.
 - **Roles**: admins manage everything, moderators run queues and matches, members view and report.
 
@@ -23,6 +25,9 @@ Free to use. Open play mode requires no sign-up.
 ## Key URLs
 
 - App: https://dinkmatch.club
+- Coach directory: https://dinkmatch.club/coaches
+- Find a coach overview: https://dinkmatch.club/find-a-pickleball-coach.html
+- Court booking: https://dinkmatch.club/pickleball-court-booking.html
 - Queue app overview: https://dinkmatch.club/pickleball-queue-app.html
 - Open play rotation: https://dinkmatch.club/open-play-rotation.html
 - Matchmaking: https://dinkmatch.club/pickleball-matchmaking.html

@@ -18,6 +18,7 @@
       <div class="col-12 row q-gutter-x-md justify-center seo-links">
         <a href="/partner.html">Partner With Us</a>
         <a href="/pickleball-court-booking.html">Court Booking</a>
+        <a href="/find-a-pickleball-coach.html">Find a Coach</a>
         <a href="/pickleball-queue-app.html">Queue App</a>
         <a href="/open-play-rotation.html">Open Play Rotation</a>
         <a href="/pickleball-matchmaking.html">Matchmaking</a>

@@ -7,6 +7,7 @@
     <LandingSolution />
     <LandingHowItWorks />
     <LandingBooking />
+    <LandingCoaches />
     <LandingAudience />
     <LandingModes />
     <LandingFeatures />
@@ -28,6 +29,7 @@ import LandingAudience from 'src/components/landing/LandingAudience.vue';
 import LandingFeatures from 'src/components/landing/LandingFeatures.vue';
 import LandingHowItWorks from 'src/components/landing/LandingHowItWorks.vue';
 import LandingBooking from 'src/components/landing/LandingBooking.vue';
+import LandingCoaches from 'src/components/landing/LandingCoaches.vue';
 import LandingDupr from 'src/components/landing/LandingDupr.vue';
 import LandingFAQ from 'src/components/landing/LandingFAQ.vue';
 import LandingCTA from 'src/components/landing/LandingCTA.vue';

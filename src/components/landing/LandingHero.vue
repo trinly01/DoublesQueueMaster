@@ -43,6 +43,15 @@
             no-caps
             color="white"
             class="try-link"
+            icon="school"
+            label="Find a coach"
+            @click="goCoaches"
+          />
+          <q-btn
+            flat
+            no-caps
+            color="white"
+            class="try-link"
             icon="event_available"
             label="Book a court"
             @click="goBook"
@@ -86,6 +95,7 @@ const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
 const goVenueStaff = () => router.push('/manage/today');
 const goBook = () => router.push('/book');
+const goCoaches = () => router.push('/coaches');
 </script>
 
 <style lang="scss" scoped>

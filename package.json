@@ -1,7 +1,7 @@
 {
   "name": "dinkmatch",
   "version": "0.0.1",
-  "description": "Fair queue, smart matchmaking, ratings, leaderboards, and official DUPR partner integration for pickleball open play — plus a complete court booking system for venues, with flexible time-based pricing and GCash payments.",
+  "description": "Fair queue, smart matchmaking, ratings, leaderboards, and official DUPR partner integration for pickleball open play — plus a complete court booking system for venues, with flexible time-based pricing and GCash payments. Plus a free pickleball coach directory: search verified coaches by city, compare ratings and reviews, contact them directly.",
   "productName": "DinkMatch — Pickleball Open Play, Matchmaking & Court Booking",
   "author": "Trinmar Boado <timi.boado@gmail.com>",
   "type": "module",
