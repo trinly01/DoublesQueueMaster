@@ -161,3 +161,18 @@ describe('minutesToHm', () => {
     }
   });
 });
+
+describe('overnight rate lookup', () => {
+  const windows = parseRateWindows([
+    { start: '18:00', end: '23:00', rate: 400 },
+    { start: '23:00', end: '23:59', rate: 450 },
+  ]);
+  it('extended minutes (>= 1440) resolve by time-of-day', () => {
+    expect(hourlyRateAtMinute(windows, 300, 1200)).toBe(400); // 20:00 same day
+    expect(hourlyRateAtMinute(windows, 300, 1410)).toBe(450); // 23:30 same day
+    // 23:30 next day = 1410 + 1440 — same time-of-day rate
+    expect(hourlyRateAtMinute(windows, 300, 1410 + 1440)).toBe(450);
+    // 01:30 next day = 1530 extended — no overnight window defined → base rate
+    expect(hourlyRateAtMinute(windows, 300, 1530)).toBe(300);
+  });
+});

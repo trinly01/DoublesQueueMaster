@@ -167,7 +167,8 @@ import {
   type AdminBooking,
   type AdminCourt,
 } from 'src/composables/useVenueAdmin';
-import { peso, todayStr } from 'src/composables/useBooking';
+import {
+  overnightEnd, peso, todayStr } from 'src/composables/useBooking';
 import {
   bookingStartKey,
   fmtTime,
@@ -237,7 +238,7 @@ function courtEntries(courtId: string) {
       rows.push({
         booking,
         start: minutesOf(slot.start_time),
-        end: minutesOf(slot.end_time),
+        end: overnightEnd(minutesOf(slot.start_time), minutesOf(slot.end_time)),
       });
     }
   }

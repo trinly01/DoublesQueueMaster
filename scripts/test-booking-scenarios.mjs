@@ -267,6 +267,77 @@ async function main() {
   catch (e) { e2 = e; }
   check('C13b customer_name required', !!e2, e2 ? e2.message.slice(0, 80) : 'created without name!');
 
+  // ============ CN. OVERNIGHT SLOTS ============
+  console.log('\n== CN. OVERNIGHT SLOTS ==');
+  // the client case: 22:00 → 01:00 next day. end < start means overnight.
+  let on1;
+  try {
+    on1 = await create('book_bookings', {
+      tenant: T1, customer_name: 'Customer A', customer_email: 'customer-a@test.dinkmatch.club',
+      slots: [{ court: c1.id, date: D, start_time: '22:00:00', end_time: '01:00:00' }],
+    }, tok.cA);
+  } catch (e) { on1 = { __err: e.message }; }
+  check('ON1 overnight booking created', !!on1?.id, on1.__err || `id=${on1?.id}`);
+  await sleep(3000);
+  if (on1?.id) {
+    const s = await items('book_booking_slots', tok.admin, `&filter[booking][_eq]=${on1.id}`);
+    check('ON2 overnight slot held not cancelled', s[0]?.status === 'held', `status=${s[0]?.status}`);
+    check('ON3 duration 180min across midnight (not clamped to 0)', s[0]?.duration_minutes === 180,
+      `dur=${s[0]?.duration_minutes}`);
+    check('ON4 price snapshot positive', Number(s[0]?.price) > 0, `price=${s[0]?.price}`);
+    const fullOn = await item('book_bookings', on1.id, tok.admin, '?fields=subtotal,total');
+    check('ON5 booking totals positive for overnight', Number(fullOn.subtotal) > 0 && Number(fullOn.total) > 0,
+      `subtotal=${fullOn.subtotal} total=${fullOn.total}`);
+  }
+  // collision across midnight: 23:30→00:30 overlaps the 22:00→01:00 hold
+  let onCol;
+  try {
+    onCol = await create('book_bookings', {
+      tenant: T1, customer_name: 'Customer B', customer_email: 'customer-b@test.dinkmatch.club',
+      slots: [{ court: c1.id, date: D, start_time: '23:30:00', end_time: '00:30:00' }],
+    }, tok.cB);
+  } catch (e) { onCol = { __err: e.message }; }
+  await sleep(3000);
+  if (onCol?.id) {
+    const s = await items('book_booking_slots', tok.admin, `&filter[booking][_eq]=${onCol.id}`);
+    check('ON6 overlapping overnight slot cancelled by collision check', s[0]?.status === 'cancelled',
+      `status=${s[0]?.status}`);
+  } else check('ON6 colliding overnight booking created', false, onCol.__err);
+  // adjacent non-overlap: 20:00→22:00 ends exactly when on1 starts — must stay held
+  let onAdj;
+  try {
+    onAdj = await create('book_bookings', {
+      tenant: T1, customer_name: 'Customer B', customer_email: 'customer-b@test.dinkmatch.club',
+      slots: [{ court: c1.id, date: D, start_time: '20:00:00', end_time: '22:00:00' }],
+    }, tok.cB);
+  } catch (e) { onAdj = { __err: e.message }; }
+  await sleep(3000);
+  if (onAdj?.id) {
+    const s = await items('book_booking_slots', tok.admin, `&filter[booking][_eq]=${onAdj.id}`);
+    check('ON7 adjacent pre-midnight slot stays held', s[0]?.status === 'held', `status=${s[0]?.status}`);
+  } else check('ON7 adjacent booking created', false, onAdj.__err);
+  // contiguity sweep across the midnight boundary: contiguous run 21-22, 22-23,
+  // 23-01 must not be torn apart. end < start in the tail row.
+  let onRun;
+  try {
+    onRun = await create('book_bookings', {
+      tenant: TB, customer_name: 'Customer A', customer_email: 'customer-a@test.dinkmatch.club',
+      slots: [
+        { court: b1.id, date: D, start_time: '21:00:00', end_time: '22:00:00' },
+        { court: b1.id, date: D, start_time: '22:00:00', end_time: '23:00:00' },
+        { court: b1.id, date: D, start_time: '23:00:00', end_time: '01:00:00' },
+      ],
+    }, tok.cA);
+  } catch (e) { onRun = { __err: e.message }; }
+  await sleep(3000);
+  if (onRun?.id) {
+    const s = await items('book_booking_slots', tok.admin, `&filter[booking][_eq]=${onRun.id}`);
+    check('ON8 contiguous overnight run survives sweep', s.length === 3 && s.every((x) => x.status === 'held'),
+      s.map((x) => `${x.start_time?.slice(0, 5)}-${x.end_time?.slice(0, 5)}:${x.status}`).join(','));
+    const tail = s.find((x) => x.start_time?.startsWith('23'));
+    check('ON9 run tail duration 120min across midnight', tail?.duration_minutes === 120, `dur=${tail?.duration_minutes}`);
+  } else check('ON8 contiguous overnight booking created', false, onRun.__err);
+
   // ============ D. PAYMENT + PROOF ============
   console.log('\n== D. PAYMENT + PROOF ==');
   let pay1, proof1, fileId;

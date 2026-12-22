@@ -140,6 +140,10 @@
             <q-banner v-if="hoursProblem" class="bg-orange-1 text-orange-9 rounded-borders q-mt-md" dense>
               {{ hoursProblem }}
             </q-banner>
+            <q-banner v-else-if="overnightDays.length" class="bg-blue-1 text-blue-9 rounded-borders q-mt-md" dense>
+              <template #avatar><q-icon name="nights_stay" /></template>
+              {{ overnightDays.join(', ') }}: close time is past midnight — bookings may run into the next day.
+            </q-banner>
             <div class="row justify-end q-gutter-sm q-mt-md">
               <q-btn flat rounded color="grey-7" label="Reset" :disable="!canManageFacility" @click="buildHourRows" />
               <q-btn
@@ -295,12 +299,20 @@ const pastClosures = computed(() => sortedClosures.value.filter((c) => closureEn
 
 const hoursProblem = computed(() => {
   for (const row of hourRows.value) {
-    if (!row.closed && minutesOf(row.close) <= minutesOf(row.open)) {
-      return `${dayNames[row.day]}: close time must be after open time.`;
+    if (!row.closed && minutesOf(row.close) === minutesOf(row.open)) {
+      return `${dayNames[row.day]}: close time must differ from open time.`;
     }
   }
   return '';
 });
+
+// overnight rows — close before open means the venue closes after midnight.
+// surfaced as a hint so staff know the system understood their intent.
+const overnightDays = computed(() =>
+  hourRows.value
+    .filter((row) => !row.closed && minutesOf(row.close) < minutesOf(row.open))
+    .map((row) => dayNames[row.day]),
+);
 
 function courtMeta(court: AdminCourt): string {
   const sport = sports.value.find((s) => s.id === court.sport)?.name;

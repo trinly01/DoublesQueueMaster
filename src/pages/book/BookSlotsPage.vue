@@ -164,6 +164,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
+  overnightEnd,
   fetchVenueBundle, fetchDaySlots, closureBlocks, hoursFor, peso, fileUrl,
   setDraft, draftSlots, type BookSlot, type BookCourt, type DraftSlot,
 } from 'src/composables/useBooking';
@@ -254,7 +255,9 @@ const gridCells = computed<Cell[]>(() => {
   if (!court) return [];
   const cells: Cell[] = [];
   // each cell is one booking quantum (venue slot_minutes) — no overlaps
-  for (let s = w.open; s + slotStep.value <= w.close; s += slotStep.value) {
+  // starts must stay before midnight — only ends cross. Post-midnight starts
+  // would scramble same-date ordering server-side (see contiguity sweep).
+  for (let s = w.open; s + slotStep.value <= w.close && s < 1440; s += slotStep.value) {
     const e = s + slotStep.value;
     const label = `${toHM2(s)}–${toHM2(e)}`;
     const price = cellPrice(parseRateWindows(court.rate_windows), Number(court.price_per_hour ?? 0) || 0, s, slotStep.value);
@@ -263,12 +266,12 @@ const gridCells = computed<Cell[]>(() => {
     if (nowMins.value >= 0 && s <= nowMins.value) state = 'occupied';
     else if (daySlots.value.some((sl) => {
       if (sl.court !== court.id) return false;
-      const ss = hm2(sl.start_time), se = hm2(sl.end_time);
+      const ss = hm2(sl.start_time), se = overnightEnd(ss, hm2(sl.end_time));
       return ss < e && se > s;
     })) state = 'occupied';
     else if (closureBlocks(bundle.value!.closures, court.id, selectedDate.value, s, e)) state = 'closed';
     else if (draftSlots.value.some((d) =>
-      d.court === court.id && d.date === selectedDate.value && hm2(`${d.start}:00`) < e && hm2(`${d.end}:00`) > s)) {
+      d.court === court.id && d.date === selectedDate.value && hm2(`${d.start}:00`) < e && overnightEnd(hm2(`${d.start}:00`), hm2(`${d.end}:00`)) > s)) {
       state = 'selected';
     } else if (anchor.value && anchor.value.court === court.id &&
       anchor.value.date === selectedDate.value && anchor.value.start === s) {
@@ -418,7 +421,7 @@ const fmtDate = (d: string) => {
   return `${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}`;
 };
 const hm2 = (t: string) => { const [h, m] = t.split(':'); return parseInt(h, 10) * 60 + parseInt(m, 10); };
-const toHM2 = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+const toHM2 = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
 async function reloadSlots() {
   if (!bundle.value || !selectedCourt.value) { daySlots.value = []; return; }
@@ -442,7 +445,7 @@ function reconcileDraft() {
   const dayClosed = w === 'closed' || w === 'nohours';
   const blocked = (s: number, e: number) =>
     daySlots.value.some((sl) =>
-      sl.court === courtId && hm2(sl.start_time) < e && hm2(sl.end_time) > s)
+      sl.court === courtId && hm2(sl.start_time) < e && overnightEnd(hm2(sl.start_time), hm2(sl.end_time)) > s)
     || closureBlocks(b.closures, courtId, date, s, e);
 
   const now = new Date();
@@ -451,7 +454,7 @@ function reconcileDraft() {
   const badIdx = new Set<number>();
   draftSlots.value.forEach((d, i) => {
     if (d.court !== courtId || d.date !== date) return;
-    const s = hm2(`${d.start}:00`), e = hm2(`${d.end}:00`);
+    const s = hm2(`${d.start}:00`), e = overnightEnd(s, hm2(`${d.end}:00`));
     const past = d.date < today || (d.date === today && s <= nowM);
     if (dayClosed || past || s < wOpen || e > wClose || blocked(s, e)) badIdx.add(i);
   });

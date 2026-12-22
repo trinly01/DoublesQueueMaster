@@ -231,6 +231,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
+  overnightEnd,
   draftTenant, draftSlots, pendingBookingId, clearDraft,
   createBooking, ensurePayment, bookingTotal, submitProof,
   fetchBooking, fetchMyProfile, fetchVenueBundle, fetchDaySlots,
@@ -265,7 +266,7 @@ const proof = ref<{ refNo: string; file: File | null }>({ refNo: '', file: null 
 
 const estTotal = computed(() =>
   draftSlots.value.reduce((sum, d) => {
-    const m = mins(d.end) - mins(d.start);
+    const m = overnightEnd(mins(d.start), mins(d.end)) - mins(d.start);
     return sum + Number(d.pricePerHour ?? 0) * (m / 60);
   }, 0));
 
@@ -378,13 +379,13 @@ async function revalidateDraft(): Promise<string[]> {
     const win = hoursFor(bundle.hours, courtId, dayOfWeek(date));
     const booked = await fetchDaySlots([courtId], date);
     for (const s of slots) {
-      const a = mins(s.start), b = mins(s.end);
+      const a = mins(s.start), b = overnightEnd(a, mins(s.end));
       // already past — can't book a slot that has started
       if (date < today || (date === today && a <= nowM)) { bad.add(s.courtName); continue; }
       if (win && (a < win.open || b > win.close)) { bad.add(s.courtName); continue; }
       if (closureBlocks(bundle.closures, courtId, date, a, b)) { bad.add(s.courtName); continue; }
       const hit = booked.some((o) => {
-        const oa = mins(o.start_time), ob = mins(o.end_time);
+        const oa = mins(o.start_time), ob = overnightEnd(oa, mins(o.end_time));
         return oa < b && ob > a;
       });
       if (hit) bad.add(s.courtName);

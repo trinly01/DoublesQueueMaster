@@ -191,8 +191,10 @@ const hm = (t: string) => {
   const [h, m] = t.split(':');
   return parseInt(h, 10) * 60 + parseInt(m, 10);
 };
+// minutes may exceed 1439 for overnight windows — stored times are always
+// time-of-day, so wrap (1440 = "00:00"). end < start in storage means next-day.
 export const toHM = (mins: number) =>
-  `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 export const todayStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -437,6 +439,19 @@ export function closureBlocks(
 }
 
 /** court operating window for a weekday: court-specific row wins, else tenant-wide (court=null) */
+/**
+ * Normalize a slot end minute for overlap/duration math: when end <= start the
+ * slot crosses midnight and its end is next-day — extend past 1440. Venues
+ * close a few hours after midnight at most, never exactly 24h later.
+ */
+export function overnightEnd(startMin: number, endMin: number): number {
+  return endMin <= startMin ? endMin + 1440 : endMin;
+}
+
+/** Operating window in minutes-since-midnight. close may exceed 1439: when the
+ *  venue's close time is at/before its open time it means next-day (overnight
+ *  hours, e.g. open 07:00 close 01:00 → 420..1500). Slots must START before
+ *  midnight — only ends may cross — so same-date ordering stays meaningful. */
 export function hoursFor(
   hours: BookOpeningHour[], courtId: string, dayOfWeek: number,
 ): { open: number; close: number } | null {
@@ -444,7 +459,9 @@ export function hoursFor(
   const forAll = hours.find((h) => h.court == null && h.day_of_week === dayOfWeek);
   const h = forCourt ?? forAll;
   if (!h || h.closed) return null;
-  return { open: hm(h.open_time), close: hm(h.close_time) };
+  const open = hm(h.open_time);
+  const close = hm(h.close_time);
+  return { open, close: close <= open ? close + 1440 : close };
 }
 
 // ---------- draft ----------
@@ -693,10 +710,11 @@ function tzOffsetMs(utc: Date, timeZone: string): number {
   return wallAsUtc - Math.floor(utc.getTime() / 1000) * 1000;
 }
 
-function zonedToUtc(dateStr: string, hhmm: string, timeZone: string): Date {
+// minutes may exceed 1439 for overnight ends — Date.UTC rolls the overflow
+// into the next calendar day, which is exactly right
+function zonedToUtcMinutes(dateStr: string, minutes: number, timeZone: string): Date {
   const [y, mo, d] = dateStr.split('-').map(Number);
-  const [h, mi] = hhmm.slice(0, 5).split(':').map(Number);
-  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  const wall = Date.UTC(y, mo - 1, d, 0, minutes);
   let utc = wall;
   for (let i = 0; i < 2; i++) utc = wall - tzOffsetMs(new Date(utc), timeZone);
   return new Date(utc);
@@ -725,18 +743,24 @@ function bookingEvents(booking: BookBookingDetail, names: Map<string, string>): 
   for (const [key, slots] of groups) {
     const [courtId, date] = key.split('|');
     const court = names.get(courtId) ?? 'Court';
-    slots.sort((a, b) => a.start_time.localeCompare(b.start_time));
+    // normalize in minutes — overnight slots (end <= start) extend past 1440
+    // so string comparison never scrambles ordering or contiguity
+    const spans = slots.map((s) => {
+      const st = hm(s.start_time);
+      return { s, st, en: overnightEnd(st, hm(s.end_time)) };
+    }).sort((a, b) => a.st - b.st);
     // split into contiguous runs so gaps don't inflate the event
-    let runStart = slots[0].start_time, runEnd = slots[0].end_time, runConfirmed = slots[0].status === 'confirmed';
-    const flush = (end: string) => {
+    let runStart = spans[0], runEndMin = spans[0].en, runConfirmed = spans[0].s.status === 'confirmed';
+    const flush = (endMin: number) => {
+      const endHm = toHM(endMin);
       events.push({
-        uid: `${booking.id}-${courtId}-${date}-${runStart}@dinkmatch.club`,
-        dtstart: zonedToUtc(date, runStart, tz),
-        dtend: zonedToUtc(date, end, tz),
+        uid: `${booking.id}-${courtId}-${date}-${runStart.s.start_time}@dinkmatch.club`,
+        dtstart: zonedToUtcMinutes(date, runStart.st, tz),
+        dtend: zonedToUtcMinutes(date, endMin, tz),
         summary: `Court booking — ${court} · ${venue}`,
         description: [
           `Ref: ${booking.ref ?? booking.id}`,
-          `Court: ${court} · ${date} ${runStart.slice(0, 5)}–${end.slice(0, 5)}`,
+          `Court: ${court} · ${date} ${runStart.s.start_time.slice(0, 5)}–${endHm}`,
           `Venue: ${venue}`,
           `Booking: ${url}`,
         ].join('\n'),
@@ -745,12 +769,12 @@ function bookingEvents(booking: BookBookingDetail, names: Map<string, string>): 
         url,
       });
     };
-    for (const s of slots.slice(1)) {
-      if (s.start_time > runEnd) { flush(runEnd); runStart = s.start_time; runConfirmed = s.status === 'confirmed'; }
-      else runConfirmed = runConfirmed && s.status === 'confirmed';
-      runEnd = s.end_time;
+    for (const span of spans.slice(1)) {
+      if (span.st > runEndMin) { flush(runEndMin); runStart = span; runConfirmed = span.s.status === 'confirmed'; }
+      else runConfirmed = runConfirmed && span.s.status === 'confirmed';
+      runEndMin = span.en;
     }
-    flush(runEnd);
+    flush(runEndMin);
   }
   return events.sort((a, b) => a.dtstart.getTime() - b.dtstart.getTime());
 }

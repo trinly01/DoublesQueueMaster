@@ -153,6 +153,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
+  overnightEnd,
   closureBlocks,
   fetchDaySlots,
   hoursFor,
@@ -249,8 +250,7 @@ const startOptions = computed(() => {
   const w = operatingWindow.value;
   if (!w) return [];
   const options: { label: string; value: string; disable: boolean }[] = [];
-  const minDuration = Math.min(selectedDuration.value, durationChoices.value[0] ?? selectedDuration.value);
-  for (let start = w.open; start + minDuration <= w.close; start += slotStep.value) {
+  for (let start = w.open; start + selectedDuration.value <= w.close && start < 1440; start += slotStep.value) {
     options.push({
       label: fmtTimeRange(`${toHM(start)}:00`, `${toHM(start + selectedDuration.value)}:00`),
       value: toHM(start),
@@ -307,7 +307,7 @@ function slotBlocked(start: number, end: number): boolean {
   if (selectedDate.value === todayStr() && end <= nowMinutes) return true;
   if (selectedDate.value < todayStr()) return true;
   return daySlots.value.some((slot) =>
-    rangesOverlap(start, end, minutesOf(slot.start_time), minutesOf(slot.end_time)),
+    rangesOverlap(start, end, minutesOf(slot.start_time), overnightEnd(minutesOf(slot.start_time), minutesOf(slot.end_time))),
   );
 }
 

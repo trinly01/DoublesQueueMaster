@@ -48,10 +48,13 @@ export function hourlyRateAtMinute(
   baseRate: number,
   minuteOfDay: number,
 ): number {
+  // callers pass extended minutes for overnight slots (>= 1440 = next day) —
+  // rate windows are time-of-day, matching the server's start_time comparison
+  const tod = minuteOfDay % 1440;
   for (const w of windows) {
     const start = hmToMinutes(w.start);
     const end = hmToMinutes(w.end);
-    if (start != null && end != null && minuteOfDay >= start && minuteOfDay < end) return w.rate;
+    if (start != null && end != null && tod >= start && tod < end) return w.rate;
   }
   return baseRate;
 }

@@ -124,7 +124,7 @@ const FLOWS = [
       normalizeId(),
       { name: 'init_slot', key: 'init_slot', type: 'likha_sql', options: sql(
         `UPDATE book_booking_slots s SET
-           duration_minutes = GREATEST(0, ROUND(EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 60))::int,
+           duration_minutes = GREATEST(0, ROUND((EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 60))::int,
            status = CASE
              WHEN c.tenant <> b.tenant
                OR COALESCE(c.status, 'active') <> 'active'
@@ -147,7 +147,7 @@ const FLOWS = [
              ) WITH ORDINALITY AS w(val, ord)
              WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
              ORDER BY w.ord LIMIT 1
-           ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2))
+           ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2))
          FROM book_bookings b, book_courts c, book_tenants t
          WHERE s.id = ? AND b.id = s.booking AND c.id = s.court AND t.id = c.tenant`,
         [T('normalize.itemId')]) },
@@ -159,19 +159,25 @@ const FLOWS = [
         `WITH cur AS (
            SELECT booking, court, date FROM book_booking_slots WHERE id = ?
          ),
-         sib AS (
-           SELECT s2.id, s2.court, s2.date, s2.start_time, s2.end_time,
-             LAG(s2.end_time)   OVER w AS prev_end,
-             LEAD(s2.start_time) OVER w AS next_start
+         base AS (
+           SELECT s2.id, s2.court, s2.date, s2.seq,
+             EXTRACT(EPOCH FROM s2.start_time) AS st,
+             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en
            FROM book_booking_slots s2, cur
            WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')
-           WINDOW w AS (PARTITION BY s2.court, s2.date ORDER BY s2.start_time, s2.seq)
+         ),
+         sib AS (
+           SELECT id, court, date, st, en,
+             LAG(en)  OVER w AS prev_en,
+             LEAD(st) OVER w AS next_st
+           FROM base
+           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)
          ),
          gaps AS (
            SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s
            JOIN LATERAL (VALUES
-             (s.prev_end, s.start_time),
-             (s.end_time, s.next_start)
+             (s.prev_en, s.st),
+             (s.en, s.next_st)
            ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL
          ),
          bad AS (
@@ -183,8 +189,8 @@ const FLOWS = [
              AND g.a <> g.b
              AND EXISTS (
                SELECT 1 FROM generate_series(
-                 FLOOR(EXTRACT(EPOCH FROM g.a) / 60),
-                 CEIL(EXTRACT(EPOCH FROM g.b) / 60) - 1,
+                 FLOOR(g.a / 60),
+                 CEIL(g.b / 60) - 1,
                  COALESCE(t.slot_minutes, 60)
                ) AS m
                WHERE NOT (
@@ -193,7 +199,7 @@ const FLOWS = [
                            AND o.booking <> (SELECT booking FROM cur)
                            AND o.status IN ('held','confirmed')
                            AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60
-                           AND EXTRACT(EPOCH FROM o.end_time)   > m * 60)
+                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)
                  OR EXISTS (SELECT 1 FROM book_closures cl
                             JOIN book_courts c2 ON c2.id = g.court
                             WHERE cl.tenant = c2.tenant
@@ -225,7 +231,8 @@ const FLOWS = [
                WHERE s.court = n.court AND s.seq < n.seq
                  AND s.status IN ('held','confirmed')
                  AND s.date = n.date
-                 AND s.start_time < n.end_time AND s.end_time > n.start_time)
+                 AND EXTRACT(EPOCH FROM s.start_time) < EXTRACT(EPOCH FROM n.end_time) + CASE WHEN n.end_time <= n.start_time THEN 86400 ELSE 0 END
+                 AND EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END > EXTRACT(EPOCH FROM n.start_time))
              OR EXISTS (SELECT 1 FROM book_closures cl
                JOIN book_courts c ON c.id = n.court
                WHERE cl.tenant = c.tenant
@@ -255,7 +262,7 @@ const FLOWS = [
                  ) WITH ORDINALITY AS w(val, ord)
                  WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
                  ORDER BY w.ord LIMIT 1
-               ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
+               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))
              FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant
              WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0),
            total = COALESCE((SELECT SUM(COALESCE(s.price,
@@ -266,7 +273,7 @@ const FLOWS = [
                  ) WITH ORDINALITY AS w(val, ord)
                  WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
                  ORDER BY w.ord LIMIT 1
-               ), c.price_per_hour) * EXTRACT(EPOCH FROM ((s.date + s.end_time) - (s.date + s.start_time))) / 3600, 2)))
+               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))
              FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant
              WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0)
              + COALESCE(b.platform_fee, 0)
@@ -329,7 +336,7 @@ const FLOWS = [
     ops: [
       { name: 'sweep', key: 'sweep', type: 'likha_sql', options: sql(
         `WITH last_end AS (
-           SELECT booking, MAX(date + end_time) AS ends_at
+           SELECT booking, MAX((date + end_time) + CASE WHEN end_time <= start_time THEN interval '1 day' ELSE interval '0 seconds' END) AS ends_at
            FROM book_booking_slots WHERE status='confirmed' GROUP BY booking
          )
          UPDATE book_bookings b SET status='no_show'
