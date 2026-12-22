@@ -65,15 +65,6 @@
             label="For clubs & venues"
             href="/partner.html"
           />
-          <q-btn
-            flat
-            no-caps
-            color="white"
-            class="try-link"
-            icon="storefront"
-            label="Venue staff login"
-            @click="goVenueStaff"
-          />
         </div>
         <p class="hero-trust q-mt-md">No walking paddles. Just fair games.<br />Plus court booking for venues — flexible rates, GCash payments, zero phone calls.</p>
       </div>
@@ -93,7 +84,6 @@ import { useRouter } from 'vue-router';
 const router = useRouter();
 const goLogin = () => router.push('/login');
 const goOpenPlay = () => router.push('/openplay');
-const goVenueStaff = () => router.push('/manage/today');
 const goBook = () => router.push('/book');
 const goCoaches = () => router.push('/coaches');
 </script>
