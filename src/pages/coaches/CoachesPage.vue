@@ -93,16 +93,6 @@
               <div class="row items-center no-wrap q-gutter-xs">
                 <span class="text-subtitle1 text-weight-bold ellipsis">{{ c.display_name }}</span>
                 <CoachVerifiedBadge v-if="isPro(userOf(c))" compact />
-                <span
-                  v-if="Number(c.review_count) > 0"
-                  class="coach-stars-compact coach-stars-clickable"
-                  title="Read reviews"
-                  @click.stop="goCoachReviews(c)"
-                >
-                  <q-icon name="star" color="amber-7" size="14px" />
-                  {{ formatRatingAvg(c.rating_avg) }}
-                  <span class="coach-review-count">({{ c.review_count }})</span>
-                </span>
               </div>
               <div v-if="c.headline" class="text-caption text-grey-7 ellipsis">{{ c.headline }}</div>
               <div class="coach-chip-row coach-chip-row--card q-mt-xs">
@@ -110,10 +100,23 @@
                   {{ ratingOf(c)!.label }} {{ ratingOf(c)!.value }}
                 </span>
                 <span v-if="c.accepting_students" class="coach-accepting-pill">Accepting students</span>
-                <span v-if="areasSummary(c.areas)" class="coach-area-inline">
-                  <q-icon name="place" size="13px" color="grey-6" />
-                  <span class="ellipsis">{{ areasSummary(c.areas) }}</span>
-                </span>
+              </div>
+              <div
+                v-if="Number(c.review_count) > 0"
+                class="coach-stars-inline coach-stars-clickable q-mt-sm"
+                title="Read reviews"
+                @click.stop="goCoachReviews(c)"
+              >
+                <q-rating
+                  :model-value="Number(c.rating_avg) || 0" size="13px" readonly
+                  color="amber-7" color-selected="amber-7" icon="star" :max="5"
+                />
+                <span class="text-weight-medium">{{ formatRatingAvg(c.rating_avg) }}</span>
+                <span class="coach-review-count">· {{ formatReviewCount(c.review_count) }}</span>
+              </div>
+              <div v-if="areasSummary(c.areas)" class="coach-area-inline q-mt-xs">
+                <q-icon name="place" size="13px" color="grey-6" />
+                <span class="ellipsis">{{ areasSummary(c.areas) }}</span>
               </div>
             </div>
             <q-icon name="chevron_right" color="accent" size="28px" />
@@ -155,6 +158,7 @@ import {
 import {
   areasSummary,
   formatRatingAvg,
+  formatReviewCount,
   coachRatingDisplay,
   type CoachSort,
   type CoachRatingDisplay,
