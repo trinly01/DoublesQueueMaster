@@ -3,7 +3,8 @@
     <div class="text-body2 text-grey-8 q-mb-md">
       Charge different hourly rates at different times of day — for example cheaper off-peak
       mornings or prime-time evenings. A slot is priced by its <b>start time</b>; times outside
-      the windows use each court's standard rate.
+      the windows use each court's standard rate. An end time before the start time runs
+      past midnight — useful for late-night prime time.
     </div>
 
     <div v-if="!windows.length" class="rw-empty q-mb-md">
@@ -63,6 +64,9 @@
         {{ fmtTime(w.start) }} – {{ fmtTime(w.end) }} · <b>₱{{ w.rate }}/hr</b>
       </div>
       <div class="rw-preview-fallback">All other times — the court's standard rate</div>
+      <div v-if="hasOvernight" class="rw-preview-overnight">
+        End times before start times run past midnight into the next day.
+      </div>
     </div>
   </div>
 </template>
@@ -82,6 +86,13 @@ const emit = defineEmits<{ 'update:modelValue': [value: RateWindow[]] }>();
 
 const windows = computed(() => props.modelValue ?? []);
 const sorted = computed(() => sortRateWindows(windows.value));
+const hasOvernight = computed(() =>
+  windows.value.some((w) => {
+    const start = hmToMinutes(w.start);
+    const end = hmToMinutes(w.end);
+    return start != null && end != null && end < start;
+  }),
+);
 
 // 30-minute grid across the whole day — fine enough for peak/off-peak splits
 // and always aligned to the 15/30/60-minute slot grids venues actually use.
@@ -94,13 +105,15 @@ const allTimes = computed(() => {
   return out;
 });
 
+// end before start is deliberate — it means the window wraps midnight — so
+// the only invalid pairing is end exactly equal to start (a zero-length window)
 function startOptions(i: number) {
   const end = hmToMinutes(windows.value[i]?.end);
-  return allTimes.value.filter((o) => end == null || hmToMinutes(o.value)! < end);
+  return allTimes.value.filter((o) => end == null || hmToMinutes(o.value)! !== end);
 }
 function endOptions(i: number) {
   const start = hmToMinutes(windows.value[i]?.start);
-  return allTimes.value.filter((o) => start == null || hmToMinutes(o.value)! > start);
+  return allTimes.value.filter((o) => start == null || hmToMinutes(o.value)! !== start);
 }
 
 function patch(i: number, change: Partial<RateWindow>) {

@@ -145,7 +145,10 @@ const FLOWS = [
              FROM jsonb_array_elements(
                CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
              ) WITH ORDINALITY AS w(val, ord)
-             WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+             WHERE ((w.val->>'end')::time > (w.val->>'start')::time
+               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)
+              OR ((w.val->>'end')::time < (w.val->>'start')::time
+               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))
              ORDER BY w.ord LIMIT 1
            ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2))
          FROM book_bookings b, book_courts c, book_tenants t
@@ -260,7 +263,10 @@ const FLOWS = [
                  FROM jsonb_array_elements(
                    CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
                  ) WITH ORDINALITY AS w(val, ord)
-                 WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time
+               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)
+              OR ((w.val->>'end')::time < (w.val->>'start')::time
+               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))
                  ORDER BY w.ord LIMIT 1
                ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))
              FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant
@@ -271,7 +277,10 @@ const FLOWS = [
                  FROM jsonb_array_elements(
                    CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END
                  ) WITH ORDINALITY AS w(val, ord)
-                 WHERE s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time
+                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time
+               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)
+              OR ((w.val->>'end')::time < (w.val->>'start')::time
+               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))
                  ORDER BY w.ord LIMIT 1
                ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))
              FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant

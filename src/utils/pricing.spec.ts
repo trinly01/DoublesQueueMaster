@@ -25,7 +25,7 @@ describe('parseRateWindows', () => {
     expect(parseRateWindows([
       ...WINDOWS,
       { start: 'x', end: '12:00', rate: 100 },
-      { start: '10:00', end: '09:00', rate: 100 },
+      { start: '10:00', end: '10:00', rate: 100 },
       { start: '10:00', end: '11:00', rate: -5 },
       { start: '10:00', end: '11:00' },
       'junk',
@@ -119,8 +119,8 @@ describe('validateRateWindows', () => {
     expect(validateRateWindows([])).toBe('');
   });
 
-  it('rejects end before start', () => {
-    expect(validateRateWindows([{ start: '12:00', end: '06:00', rate: 150 }])).toMatch(/after the start/);
+  it('rejects zero-length windows (end equal to start)', () => {
+    expect(validateRateWindows([{ start: '12:00', end: '12:00', rate: 150 }])).toMatch(/differ from the start/);
   });
 
   it('rejects negative rates', () => {
@@ -174,5 +174,59 @@ describe('overnight rate lookup', () => {
     expect(hourlyRateAtMinute(windows, 300, 1410 + 1440)).toBe(450);
     // 01:30 next day = 1530 extended — no overnight window defined → base rate
     expect(hourlyRateAtMinute(windows, 300, 1530)).toBe(300);
+  });
+});
+
+describe('overnight rate windows', () => {
+  const overnight = [{ start: '15:00', end: '01:00', rate: 350 }];
+
+  it('parseRateWindows keeps end-before-start windows', () => {
+    expect(parseRateWindows(overnight)).toHaveLength(1);
+  });
+
+  it('parseRateWindows still drops zero-length windows', () => {
+    expect(parseRateWindows([{ start: '15:00', end: '15:00', rate: 350 }])).toHaveLength(0);
+  });
+
+  it('matches late-evening starts inside the window', () => {
+    expect(hourlyRateAtMinute(overnight, 200, 22 * 60)).toBe(350);
+    expect(hourlyRateAtMinute(overnight, 200, 23 * 60)).toBe(350);
+  });
+
+  it('matches post-midnight starts inside the window', () => {
+    expect(hourlyRateAtMinute(overnight, 200, 0)).toBe(350);
+    expect(hourlyRateAtMinute(overnight, 200, 30)).toBe(350);
+  });
+
+  it('matches extended minutes for overnight slots', () => {
+    // 1440 = midnight of the next day — mods to time-of-day before matching
+    expect(hourlyRateAtMinute(overnight, 200, 1440)).toBe(350);
+  });
+
+  it('falls back outside the window on both sides of midnight', () => {
+    expect(hourlyRateAtMinute(overnight, 200, 14 * 60)).toBe(200);
+    expect(hourlyRateAtMinute(overnight, 200, 60)).toBe(200); // 01:00 = end, exclusive
+  });
+
+  it('prices the client 22:00–01:00 scenario at 3 × 350', () => {
+    expect(runPrice(overnight, 200, 22 * 60, 180, 60)).toBe(1050);
+  });
+
+  it('validateRateWindows accepts overnight windows', () => {
+    expect(validateRateWindows(overnight)).toBe('');
+  });
+
+  it('validateRateWindows catches overlap across the midnight wrap', () => {
+    // 23:00–02:00 overnight overlaps 15:00–01:00 on 23:00–01:00
+    expect(validateRateWindows([...overnight, { start: '23:00', end: '02:00', rate: 400 }])).toMatch(/overlap/);
+  });
+
+  it('validateRateWindows catches overlap in the post-midnight range', () => {
+    // 00:00–06:00 normal overlaps the [0, 01:00) wrapped tail of 15:00–01:00
+    expect(validateRateWindows([...overnight, { start: '00:00', end: '06:00', rate: 100 }])).toMatch(/overlap/);
+  });
+
+  it('validateRateWindows allows non-overlapping overnight + morning windows', () => {
+    expect(validateRateWindows([...overnight, { start: '07:00', end: '15:00', rate: 200 }])).toBe('');
   });
 });

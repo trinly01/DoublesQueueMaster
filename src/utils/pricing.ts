@@ -35,7 +35,7 @@ export function parseRateWindows(raw: unknown): RateWindow[] {
     const startMin = hmToMinutes(typeof start === 'string' ? start : null);
     const endMin = hmToMinutes(typeof end === 'string' ? end : null);
     const rateNum = Number(rate);
-    if (startMin == null || endMin == null || endMin <= startMin) continue;
+    if (startMin == null || endMin == null || endMin === startMin) continue;
     if (!Number.isFinite(rateNum) || rateNum < 0) continue;
     out.push({ start: String(start), end: String(end), rate: rateNum });
   }
@@ -54,7 +54,10 @@ export function hourlyRateAtMinute(
   for (const w of windows) {
     const start = hmToMinutes(w.start);
     const end = hmToMinutes(w.end);
-    if (start != null && end != null && tod >= start && tod < end) return w.rate;
+    if (start == null || end == null) continue;
+    // end before start = window wraps midnight (e.g. 15:00–01:00 covers both
+    // late evening and the first post-midnight hours)
+    if (end > start ? tod >= start && tod < end : tod >= start || tod < end) return w.rate;
   }
   return baseRate;
 }
@@ -118,15 +121,25 @@ export function validateRateWindows(windows: RateWindow[]): string {
     const start = hmToMinutes(w.start);
     const end = hmToMinutes(w.end);
     if (start == null || end == null) return `Window ${i + 1}: choose start and end times.`;
-    if (end <= start) return `Window ${i + 1}: end time must be after the start time.`;
+    if (end === start) return `Window ${i + 1}: end time must differ from the start time.`;
     if (!Number.isFinite(w.rate) || w.rate < 0) return `Window ${i + 1}: rate must be zero or more.`;
   }
-  const sorted = sortRateWindows(windows);
-  for (let i = 1; i < sorted.length; i++) {
-    const prevEnd = hmToMinutes(sorted[i - 1].end) ?? 0;
-    const start = hmToMinutes(sorted[i].start) ?? 0;
-    if (start < prevEnd) {
-      return 'Windows overlap — each time of day can only have one rate.';
+  // overlap check in time-of-day space — overnight windows (end < start) wrap
+  // midnight, so they occupy two ranges: [start, 1440) and [0, end)
+  const rangesOf = (w: RateWindow): [number, number][] => {
+    const start = hmToMinutes(w.start) ?? 0;
+    const end = hmToMinutes(w.end) ?? 0;
+    return end > start ? [[start, end]] : [[start, 1440], [0, end]];
+  };
+  for (let i = 0; i < windows.length; i++) {
+    for (let j = i + 1; j < windows.length; j++) {
+      for (const [a1, a2] of rangesOf(windows[i])) {
+        for (const [b1, b2] of rangesOf(windows[j])) {
+          if (a1 < b2 && b1 < a2) {
+            return 'Windows overlap — each time of day can only have one rate.';
+          }
+        }
+      }
     }
   }
   return '';
