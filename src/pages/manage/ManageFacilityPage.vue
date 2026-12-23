@@ -118,6 +118,14 @@
               />
             </div>
 
+            <q-banner v-if="!hourScope && courtsWithOwnHours.length" class="bg-orange-1 text-orange-9 rounded-borders q-mb-md" dense>
+              <template #avatar><q-icon name="warning" /></template>
+              {{ courtsWithOwnHours.map((c) => c.name).join(', ') }}
+              {{ courtsWithOwnHours.length === 1 ? 'follows' : 'follow' }} its own schedule —
+              changes here won't affect {{ courtsWithOwnHours.length === 1 ? 'it' : 'them' }}.
+              Pick a court in "Schedule for" to edit its hours.
+            </q-banner>
+
             <q-banner v-if="!scopeHasSavedHours" class="bg-blue-1 text-blue-9 rounded-borders q-mb-md" dense>
               <template #avatar><q-icon name="lightbulb" /></template>
               {{ hourScope
@@ -288,6 +296,12 @@ const hourScopeOptions = computed(() => [
 const scopeHasSavedHours = computed(() =>
   hours.value.some((h) => (h.court ?? null) === hourScope.value),
 );
+// courts carrying their own rows ignore the whole-venue schedule entirely —
+// without surfacing that, staff edit the venue defaults and see no effect.
+const courtsWithOwnHours = computed(() => {
+  const ids = new Set(hours.value.filter((h) => h.court).map((h) => h.court));
+  return courts.value.filter((c) => ids.has(c.id));
+});
 
 const closureStart = (closure: BookClosure) => closure.date_start ?? closure.date ?? '';
 const closureEnd = (closure: BookClosure) => closure.date_end ?? closure.date ?? closureStart(closure);
