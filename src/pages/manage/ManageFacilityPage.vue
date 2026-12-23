@@ -121,7 +121,7 @@
             <q-banner v-if="!hourScope && courtsWithOwnHours.length" class="bg-orange-1 text-orange-9 rounded-borders q-mb-md" dense>
               <template #avatar><q-icon name="warning" /></template>
               {{ courtsWithOwnHours.map((c) => c.name).join(', ') }}
-              {{ courtsWithOwnHours.length === 1 ? 'follows' : 'follow' }} its own schedule —
+              {{ courtsWithOwnHours.length === 1 ? 'follows its' : 'follow their' }} own schedule —
               changes here won't affect {{ courtsWithOwnHours.length === 1 ? 'it' : 'them' }}.
               Pick a court in "Schedule for" to edit its hours.
             </q-banner>
