@@ -137,6 +137,11 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true },
           },
           {
+            path: 'customers',
+            component: () => import('pages/manage/ManageCustomersPage.vue'),
+            meta: { requiresAuth: true },
+          },
+          {
             path: 'walkin',
             component: () => import('pages/manage/ManageWalkInPage.vue'),
             meta: { requiresAuth: true },

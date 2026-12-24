@@ -96,6 +96,7 @@
           <q-route-tab to="/manage/today" icon="today" label="Today" exact />
           <q-route-tab to="/manage/payments" icon="receipt_long" label="Payments" exact />
           <q-route-tab to="/manage/bookings" icon="event_note" label="Bookings" exact />
+          <q-route-tab to="/manage/customers" icon="group" label="Customers" exact />
           <q-route-tab to="/manage/facility" icon="sports_tennis" label="Facility" exact />
           <q-route-tab to="/manage/settings" icon="settings" label="Settings" exact />
         </q-tabs>
