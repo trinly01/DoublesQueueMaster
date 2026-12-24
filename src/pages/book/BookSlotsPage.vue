@@ -164,10 +164,12 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  overnightEnd,
   fetchVenueBundle, fetchDaySlots, closureBlocks, hoursFor, peso, fileUrl,
   setDraft, draftSlots, type BookSlot, type BookCourt, type DraftSlot,
 } from 'src/composables/useBooking';
+import {
+  addDaysISO, endUnwrapped, frameIntervalOf, occupancyIntervals, pieceToRow,
+} from 'src/utils/overnightSlots';
 import { cellPrice, hourlyRateAtMinute, parseRateWindows, rateRange } from 'src/utils/pricing';
 import HScroll from 'src/components/HScroll.vue';
 import CourtPhotoDialog from 'src/components/CourtPhotoDialog.vue';
@@ -254,24 +256,32 @@ const gridCells = computed<Cell[]>(() => {
   const court = bundle.value!.courts.find((c) => c.id === selectedCourt.value);
   if (!court) return [];
   const cells: Cell[] = [];
-  // each cell is one booking quantum (venue slot_minutes) — no overlaps
-  // starts must stay before midnight — only ends cross. Post-midnight starts
-  // would scramble same-date ordering server-side (see contiguity sweep).
-  for (let s = w.open; s + slotStep.value <= w.close && s < 1440; s += slotStep.value) {
+  // each cell is one booking quantum (venue slot_minutes) — no overlaps.
+  // Starts stay before midnight in terms of picking (the evening frame), but
+  // the grid continues past 24:00 when the venue operates overnight — those
+  // pieces are stored on the next date at creation time (see overnightSlots).
+  const occupied = occupancyIntervals(
+    daySlots.value.filter((sl) => sl.court === court.id), selectedDate.value);
+  const draftInFrame = (d: DraftSlot): [number, number] | null => {
+    const frame = d.frameDate ?? d.date;
+    if (frame !== selectedDate.value) return null;
+    return frameIntervalOf(d.date, hm2(`${d.start}:00`), hm2(`${d.end}:00`), frame);
+  };
+  for (let s = w.open; s + slotStep.value <= w.close; s += slotStep.value) {
     const e = s + slotStep.value;
     const label = `${toHM2(s)}–${toHM2(e)}`;
-    const price = cellPrice(parseRateWindows(court.rate_windows), Number(court.price_per_hour ?? 0) || 0, s, slotStep.value);
+    // rate windows are time-of-day — wrap the frame minute for the lookup
+    const price = cellPrice(parseRateWindows(court.rate_windows), Number(court.price_per_hour ?? 0) || 0, s % 1440, slotStep.value);
     let state: Cell['state'] = 'free';
     // slot start already in the past?
     if (nowMins.value >= 0 && s <= nowMins.value) state = 'occupied';
-    else if (daySlots.value.some((sl) => {
-      if (sl.court !== court.id) return false;
-      const ss = hm2(sl.start_time), se = overnightEnd(ss, hm2(sl.end_time));
-      return ss < e && se > s;
-    })) state = 'occupied';
+    else if (occupied.some(([os, oe]) => os < e && oe > s)) state = 'occupied';
     else if (closureBlocks(bundle.value!.closures, court.id, selectedDate.value, s, e)) state = 'closed';
-    else if (draftSlots.value.some((d) =>
-      d.court === court.id && d.date === selectedDate.value && hm2(`${d.start}:00`) < e && overnightEnd(hm2(`${d.start}:00`), hm2(`${d.end}:00`)) > s)) {
+    else if (draftSlots.value.some((d) => {
+      if (d.court !== court.id) return false;
+      const interval = draftInFrame(d);
+      return interval != null && interval[0] < e && interval[1] > s;
+    })) {
       state = 'selected';
     } else if (anchor.value && anchor.value.court === court.id &&
       anchor.value.date === selectedDate.value && anchor.value.start === s) {
@@ -290,19 +300,25 @@ const gridCells = computed<Cell[]>(() => {
 function toggleSlot(cell: Cell) {
   if (contiguousOnly.value) return handleRangePick(cell);
   if (cell.state === 'selected') {
-    // remove matching draft slot
-    const idx = draftSlots.value.findIndex((d) =>
-      d.court === selectedCourt.value && d.date === selectedDate.value &&
-      hm2(`${d.start}:00`) === cell.start && hm2(`${d.end}:00`) === cell.end);
+    // remove matching draft slot — compare in the evening frame, since
+    // post-midnight pieces are stored on the next date
+    const idx = draftSlots.value.findIndex((d) => {
+      if (d.court !== selectedCourt.value) return false;
+      const frame = d.frameDate ?? d.date;
+      if (frame !== selectedDate.value) return false;
+      const interval = frameIntervalOf(d.date, hm2(`${d.start}:00`), hm2(`${d.end}:00`), frame);
+      return interval != null && interval[0] === cell.start && interval[1] === cell.end;
+    });
     if (idx >= 0) draftSlots.value.splice(idx, 1);
     return;
   }
   if (cell.state !== 'free') return;
   const court = bundle.value!.courts.find((c) => c.id === selectedCourt.value)!;
+  const row = pieceToRow(selectedDate.value, cell.start, cell.end);
   draftSlots.value.push({
-    court: court.id, courtName: court.name, date: selectedDate.value,
-    start: toHM2(cell.start), end: toHM2(cell.end),
-    pricePerHour: hourlyRateAtMinute(parseRateWindows(court.rate_windows), Number(court.price_per_hour) || 0, cell.start) || undefined,
+    court: court.id, courtName: court.name, date: row.date,
+    start: row.start, end: row.end, frameDate: selectedDate.value,
+    pricePerHour: hourlyRateAtMinute(parseRateWindows(court.rate_windows), Number(court.price_per_hour) || 0, cell.start % 1440) || undefined,
   });
 }
 
@@ -320,9 +336,12 @@ function handleRangePick(cell: Cell) {
     type: 'warning',
     message: `Pick between ${durLabel(minDur.value)} and ${durLabel(maxDur.value)} of court time.`,
   });
+  // a run is keyed by court + evening frame — pieces of an overnight run are
+  // stored across two calendar dates but still belong to one frame
+  const frameOf = (d: DraftSlot) => d.frameDate ?? d.date;
   const commit = (slots: DraftSlot[]) => {
     draftSlots.value = [
-      ...draftSlots.value.filter((d) => !(d.court === courtId && d.date === date)),
+      ...draftSlots.value.filter((d) => !(d.court === courtId && frameOf(d) === date)),
       ...slots,
     ];
   };
@@ -333,16 +352,17 @@ function handleRangePick(cell: Cell) {
     if (cell.state !== 'anchor') return;
     if (!durOk(slotStep.value)) { durWarn(); return; }
     const court0 = bundle.value!.courts.find((c) => c.id === courtId)!;
+    const row0 = pieceToRow(date, cell.start, cell.start + slotStep.value);
     commit([{
-      court: courtId, courtName: court0.name, date,
-      start: toHM2(cell.start), end: toHM2(cell.start + slotStep.value),
-      pricePerHour: hourlyRateAtMinute(parseRateWindows(court0.rate_windows), Number(court0.price_per_hour) || 0, cell.start) || undefined,
+      court: courtId, courtName: court0.name, date: row0.date,
+      start: row0.start, end: row0.end, frameDate: date,
+      pricePerHour: hourlyRateAtMinute(parseRateWindows(court0.rate_windows), Number(court0.price_per_hour) || 0, cell.start % 1440) || undefined,
     }]);
     return;
   }
   if (cell.state === 'selected') {
-    // tapping inside a committed run clears the whole run for this court+date
-    draftSlots.value = draftSlots.value.filter((d) => !(d.court === courtId && d.date === date));
+    // tapping inside a committed run clears the whole run for this court+frame
+    draftSlots.value = draftSlots.value.filter((d) => !(d.court === courtId && frameOf(d) === date));
     anchor.value = null;
     return;
   }
@@ -366,10 +386,11 @@ function handleRangePick(cell: Cell) {
   for (let t = lo; t + slotStep.value <= hi; t += slotStep.value) {
     const st = cellMap.get(t)?.state;
     if (st === 'occupied' || st === 'closed' || st == null) { skipped++; continue; }
+    const row = pieceToRow(date, t, t + slotStep.value);
     slots.push({
-      court: courtId, courtName: court.name, date,
-      start: toHM2(t), end: toHM2(t + slotStep.value),
-      pricePerHour: hourlyRateAtMinute(windows, baseRate, t) || undefined,
+      court: courtId, courtName: court.name, date: row.date,
+      start: row.start, end: row.end, frameDate: date,
+      pricePerHour: hourlyRateAtMinute(windows, baseRate, t % 1440) || undefined,
     });
   }
   if (!slots.length) {
@@ -383,26 +404,38 @@ function handleRangePick(cell: Cell) {
   commit(slots);
 }
 
+// groups are keyed by court + evening frame — an overnight run is one group
+// under the evening's date even though its post-midnight pieces are stored on
+// the next calendar date
 const groupedDraft = computed(() => {
+  const frameMinutes = (d: DraftSlot): number => {
+    const frame = d.frameDate ?? d.date;
+    const interval = frameIntervalOf(d.date, hm2(`${d.start}:00`), hm2(`${d.end}:00`), frame);
+    return interval ? interval[0] : 0;
+  };
   const map = new Map<string, { key: string; courtName: string; date: string; items: DraftSlot[] }>();
   for (const s of draftSlots.value) {
-    const key = `${s.court}|${s.date}`;
+    const frame = s.frameDate ?? s.date;
+    const key = `${s.court}|${frame}`;
     let g = map.get(key);
-    if (!g) { g = { key, courtName: s.courtName, date: s.date, items: [] }; map.set(key, g); }
+    if (!g) { g = { key, courtName: s.courtName, date: frame, items: [] }; map.set(key, g); }
     g.items.push(s);
   }
   const groups = [...map.values()];
-  for (const g of groups) g.items.sort((a, b) => a.start.localeCompare(b.start));
+  for (const g of groups) g.items.sort((a, b) => frameMinutes(a) - frameMinutes(b));
   return groups.sort((a, b) =>
     a.date.localeCompare(b.date) ||
     a.courtName.localeCompare(b.courtName) ||
-    a.items[0].start.localeCompare(b.items[0].start));
+    frameMinutes(a.items[0]) - frameMinutes(b.items[0]));
 });
 
 function removeDraft(s: DraftSlot) {
   if (contiguousOnly.value) {
-    // a run is atomic — removing one chip drops the whole court+date range
-    draftSlots.value = draftSlots.value.filter((x) => !(x.court === s.court && x.date === s.date));
+    // a run is atomic — removing one chip drops the whole court+frame range,
+    // including post-midnight pieces stored on the next date
+    const frame = s.frameDate ?? s.date;
+    draftSlots.value = draftSlots.value.filter((x) =>
+      !(x.court === s.court && (x.frameDate ?? x.date) === frame));
     return;
   }
   const i = draftSlots.value.indexOf(s);
@@ -411,7 +444,7 @@ function removeDraft(s: DraftSlot) {
 
 const estTotal = computed(() =>
   draftSlots.value.reduce((sum, d) => {
-    const mins = hm2(`${d.end}:00`) - hm2(`${d.start}:00`);
+    const mins = endUnwrapped(hm2(`${d.start}:00`), hm2(`${d.end}:00`)) - hm2(`${d.start}:00`);
     return sum + Number(d.pricePerHour ?? 0) * (mins / 60);
   }, 0));
 
@@ -425,8 +458,9 @@ const toHM2 = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2
 
 async function reloadSlots() {
   if (!bundle.value || !selectedCourt.value) { daySlots.value = []; return; }
+  // evening + next date: post-midnight occupancy lives on the next date
   daySlots.value = await fetchDaySlots(
-    bundle.value.courts.map((c) => c.id), selectedDate.value);
+    bundle.value.courts.map((c) => c.id), [selectedDate.value, addDaysISO(selectedDate.value, 1)]);
   reconcileDraft();
 }
 
@@ -436,16 +470,18 @@ async function reloadSlots() {
 function reconcileDraft() {
   const b = bundle.value, courtId = selectedCourt.value, date = selectedDate.value;
   if (!b || !courtId || !date) return;
-  const affected = draftSlots.value.some((d) => d.court === courtId && d.date === date);
+  const frameOf = (d: DraftSlot) => d.frameDate ?? d.date;
+  const affected = draftSlots.value.some((d) => d.court === courtId && frameOf(d) === date);
   if (!affected) return;
 
   const w = windowInfo.value;
   const wOpen = typeof w === 'object' ? w.open : 0;
   const wClose = typeof w === 'object' ? w.close : 24 * 60;
   const dayClosed = w === 'closed' || w === 'nohours';
+  const occupied = occupancyIntervals(
+    daySlots.value.filter((sl) => sl.court === courtId), date);
   const blocked = (s: number, e: number) =>
-    daySlots.value.some((sl) =>
-      sl.court === courtId && hm2(sl.start_time) < e && overnightEnd(hm2(sl.start_time), hm2(sl.end_time)) > s)
+    occupied.some(([os, oe]) => os < e && oe > s)
     || closureBlocks(b.closures, courtId, date, s, e);
 
   const now = new Date();
@@ -453,16 +489,18 @@ function reconcileDraft() {
   const nowM = now.getHours() * 60 + now.getMinutes();
   const badIdx = new Set<number>();
   draftSlots.value.forEach((d, i) => {
-    if (d.court !== courtId || d.date !== date) return;
-    const s = hm2(`${d.start}:00`), e = overnightEnd(s, hm2(`${d.end}:00`));
-    const past = d.date < today || (d.date === today && s <= nowM);
+    if (d.court !== courtId || frameOf(d) !== date) return;
+    const interval = frameIntervalOf(d.date, hm2(`${d.start}:00`), hm2(`${d.end}:00`), date);
+    if (!interval) return;
+    const [s, e] = interval;
+    const past = date < today || (date === today && s <= nowM);
     if (dayClosed || past || s < wOpen || e > wClose || blocked(s, e)) badIdx.add(i);
   });
   if (!badIdx.size) return;
 
   if (contiguousOnly.value) {
-    // a run is atomic — one bad cell invalidates the whole court+date run
-    draftSlots.value = draftSlots.value.filter((d) => !(d.court === courtId && d.date === date));
+    // a run is atomic — one bad cell invalidates the whole court+frame run
+    draftSlots.value = draftSlots.value.filter((d) => !(d.court === courtId && frameOf(d) === date));
   } else {
     draftSlots.value = draftSlots.value.filter((_, i) => !badIdx.has(i));
   }

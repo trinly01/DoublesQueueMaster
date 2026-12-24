@@ -1,3 +1,4 @@
+import { assembleRuns } from './overnightSlots';
 // Pure helpers for the venue-admin console. Kept API-free so the operational
 // rules are cheap to unit-test and reuse across pages.
 
@@ -143,24 +144,16 @@ export function bookingTimeSummary(
 ): string {
   const slots = visibleSlots(booking.slots);
   if (!slots.length) return 'No active slots';
-  const first = [...slots].sort((a, b) =>
-    `${a.date}T${a.start_time}`.localeCompare(`${b.date}T${b.start_time}`),
-  )[0];
-  const orderedRun = slots
-    .filter((s) => s.date === first.date && s.court === first.court)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const run = [first];
-  let endMinutes = minutesOf(first.end_time);
-  for (const candidate of orderedRun.slice(1)) {
-    if (minutesOf(candidate.start_time) !== endMinutes) break;
-    run.push(candidate);
-    endMinutes = minutesOf(candidate.end_time);
-  }
-  const start = Math.min(...run.map((s) => minutesOf(s.start_time)));
-  const end = Math.max(...run.map((s) => minutesOf(s.end_time)));
-  const extra = slots.length - run.length;
+  // assemble contiguous runs in absolute time — overnight runs chain across
+  // midnight correctly even though pieces are stored on two calendar dates
+  const runs = assembleRuns(slots, (s) =>
+    typeof s.court === 'object' && s.court ? String((s.court as { id?: string }).id) : String(s.court));
+  const first = runs[0]!;
+  const startMin = first.startAbs % 1440;
+  const endMin = first.endAbs % 1440;
+  const extra = slots.length - first.pieces.length;
   const pad = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}:00`;
-  return `${fmtDate(first.date, today)} · ${fmtTimeRange(pad(start), pad(end))} · ${courtName(first.court)}${extra > 0 ? ` +${extra}` : ''}`;
+  return `${fmtDate(first.startDate, today)} · ${fmtTimeRange(pad(startMin), pad(endMin))} · ${courtName(first.court)}${extra > 0 ? ` +${extra}` : ''}`;
 }
 
 export interface OperationsSnapshot {

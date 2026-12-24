@@ -170,6 +170,10 @@ export interface DraftSlot {
   start: string; // 'HH:MM'
   end: string;   // 'HH:MM'
   pricePerHour?: number; // estimate only — server recomputes
+  // evening frame the piece was picked in — equals `date` for ordinary pieces,
+  // but post-midnight pieces are stored on the next calendar date while still
+  // belonging to the evening before. Absent in pre-overnight persisted drafts.
+  frameDate?: string;
 }
 
 export const draftSlots = ref<DraftSlot[]>([]);
@@ -398,15 +402,16 @@ export async function fetchVenueBundle(slug: string) {
 
 // ---------- availability ----------
 /** slots that block a court on a date: held(unexpired)/confirmed, not cancelled */
-export async function fetchDaySlots(courtIds: string[], date: string): Promise<BookSlot[]> {
+export async function fetchDaySlots(courtIds: string[], date: string | string[]): Promise<BookSlot[]> {
   if (!courtIds.length) return [];
+  const dates = Array.isArray(date) ? date : [date];
   const rows = await req<unknown>(
     readItems('book_booking_slots', {
       fields: ['id', 'booking', 'court', 'date', 'start_time', 'end_time',
         'duration_minutes', 'price', 'status', 'held_until'],
       filter: {
         court: { _in: courtIds },
-        date: { _eq: date },
+        date: { _in: dates },
         status: { _in: ['held', 'confirmed'] },
       },
       limit: -1,

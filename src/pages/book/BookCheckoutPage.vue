@@ -238,6 +238,7 @@ import {
   closureBlocks, hoursFor, peso, fileUrl, tenantPayLabel, fetchPaymentMethods,
   type BookBookingDetail, type BookPayment, type BookPaymentMethod, type DraftSlot,
 } from 'src/composables/useBooking';
+import { addDaysISO, frameIntervalOf, occupancyIntervals } from 'src/utils/overnightSlots';
 import { useNotify } from 'src/composables/useNotify';
 import ImageLightbox from 'src/components/ImageLightbox.vue';
 
@@ -270,20 +271,28 @@ const estTotal = computed(() =>
     return sum + Number(d.pricePerHour ?? 0) * (m / 60);
   }, 0));
 
+// keyed by court + evening frame — overnight runs group under the evening's
+// date even though post-midnight pieces are stored on the next calendar date
 const groupedDraft = computed(() => {
+  const frameMinutes = (d: DraftSlot): number => {
+    const frame = d.frameDate ?? d.date;
+    const interval = frameIntervalOf(d.date, mins(d.start), mins(d.end), frame);
+    return interval ? interval[0] : 0;
+  };
   const map = new Map<string, { key: string; courtName: string; date: string; items: DraftSlot[] }>();
   for (const s of draftSlots.value) {
-    const key = `${s.court}|${s.date}`;
+    const frame = s.frameDate ?? s.date;
+    const key = `${s.court}|${frame}`;
     let g = map.get(key);
-    if (!g) { g = { key, courtName: s.courtName, date: s.date, items: [] }; map.set(key, g); }
+    if (!g) { g = { key, courtName: s.courtName, date: frame, items: [] }; map.set(key, g); }
     g.items.push(s);
   }
   const groups = [...map.values()];
-  for (const g of groups) g.items.sort((a, b) => a.start.localeCompare(b.start));
+  for (const g of groups) g.items.sort((a, b) => frameMinutes(a) - frameMinutes(b));
   return groups.sort((a, b) =>
     a.date.localeCompare(b.date) ||
     a.courtName.localeCompare(b.courtName) ||
-    a.items[0].start.localeCompare(b.items[0].start));
+    frameMinutes(a.items[0]) - frameMinutes(b.items[0]));
 });
 
 const fmt = (n: number | string | null | undefined) => peso(n, 2);
@@ -362,10 +371,12 @@ async function revalidateDraft(): Promise<string[]> {
   if (!bundle) return draftSlots.value.map((s) => s.courtName); // venue suspended/removed
   const activeCourts = new Map(bundle.courts.map((c) => [c.id, c]));
 
-  // group draft slots by court+date for one occupancy fetch each
+  // group draft slots by court+evening-frame — validation happens in frame
+  // minutes (may exceed 1440); overnight pieces stored on the next date still
+  // validate against the evening they belong to
   const groups = new Map<string, DraftSlot[]>();
   for (const s of draftSlots.value) {
-    const k = `${s.court}|${s.date}`;
+    const k = `${s.court}|${s.frameDate ?? s.date}`;
     groups.set(k, [...(groups.get(k) ?? []), s]);
   }
   const bad = new Set<string>();
@@ -377,18 +388,17 @@ async function revalidateDraft(): Promise<string[]> {
     const court = activeCourts.get(courtId);
     if (!court) { slots.forEach((s) => bad.add(s.courtName)); return; }
     const win = hoursFor(bundle.hours, courtId, dayOfWeek(date));
-    const booked = await fetchDaySlots([courtId], date);
+    const booked = await fetchDaySlots([courtId], [date, addDaysISO(date, 1)]);
+    const occupied = occupancyIntervals(booked, date);
     for (const s of slots) {
-      const a = mins(s.start), b = overnightEnd(a, mins(s.end));
+      const interval = frameIntervalOf(s.date, mins(s.start), mins(s.end), date);
+      if (!interval) { bad.add(s.courtName); continue; }
+      const [a, b] = interval;
       // already past — can't book a slot that has started
       if (date < today || (date === today && a <= nowM)) { bad.add(s.courtName); continue; }
       if (win && (a < win.open || b > win.close)) { bad.add(s.courtName); continue; }
       if (closureBlocks(bundle.closures, courtId, date, a, b)) { bad.add(s.courtName); continue; }
-      const hit = booked.some((o) => {
-        const oa = mins(o.start_time), ob = overnightEnd(oa, mins(o.end_time));
-        return oa < b && ob > a;
-      });
-      if (hit) bad.add(s.courtName);
+      if (occupied.some(([oa, ob]) => oa < b && ob > a)) bad.add(s.courtName);
     }
   }));
   return [...bad];

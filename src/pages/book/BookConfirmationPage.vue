@@ -19,7 +19,7 @@
         <q-card v-if="booking" class="book-card q-mt-lg">
           <q-card-section class="text-left">
             <div class="text-subtitle2 text-weight-bold">{{ booking.tenant?.name }}</div>
-            <div v-for="s in booking.slots" :key="s.id" class="text-body2 q-py-xs">
+            <div v-for="s in sortedSlots" :key="s.id" class="text-body2 q-py-xs">
               {{ fmtDate(s.date) }} · {{ fmtTime(s.start_time) }}–{{ fmtTime(s.end_time) }}
               <span class="text-grey-6">({{ s.status }})</span>
             </div>
@@ -67,11 +67,15 @@ import {
   fetchBooking, peso, addBookingToCalendar, openGoogleCalendar,
   type BookBookingDetail,
 } from 'src/composables/useBooking';
+import { absStartMin } from 'src/utils/overnightSlots';
 import { useNotify } from 'src/composables/useNotify';
 
 defineOptions({ name: 'BookConfirmationPage' });
 const route = useRoute();
 const booking = ref<BookBookingDetail | null>(null);
+// absolute-time ordering — overnight pieces read in true chronological order
+const sortedSlots = computed(() =>
+  [...(booking.value?.slots ?? [])].sort((a, b) => absStartMin(a) - absStartMin(b)));
 const { notify } = useNotify();
 const hasBookableSlots = computed(() =>
   (booking.value?.slots ?? []).some((s) => s.status !== 'cancelled'));

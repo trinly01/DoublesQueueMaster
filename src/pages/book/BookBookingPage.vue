@@ -125,6 +125,7 @@ import {
   fetchBooking, cancelBooking, fileUrl, peso, addBookingToCalendar, openGoogleCalendar,
   fetchCourtNames, type BookBookingDetail, type BookSlot,
 } from 'src/composables/useBooking';
+import { assembleRuns } from 'src/utils/overnightSlots';
 import { useNotify } from 'src/composables/useNotify';
 
 defineOptions({ name: 'BookBookingPage' });
@@ -174,22 +175,18 @@ const slotChip = (s: BookSlot) => {
   return { color: 'accent', text: 'accent', outline: true, dead: false, label: '' };
 };
 
+// group by contiguous run: overnight sessions chain across midnight into one
+// group under the evening's date even though pieces are stored on two dates
 const groupedSlots = computed(() => {
-  const map = new Map<string, { key: string; courtName: string; date: string; items: BookSlot[] }>();
-  for (const s of booking.value?.slots ?? []) {
-    const key = `${s.court}|${s.date}`;
-    let g = map.get(key);
-    if (!g) { g = { key, courtName: courtNames.value.get(s.court) ?? 'Court', date: s.date, items: [] }; map.set(key, g); }
-    g.items.push(s);
-  }
-  const groups = [...map.values()];
-  for (const g of groups) g.items.sort((a, b) => a.start_time.localeCompare(b.start_time));
-  return groups
-    .map((g) => ({ ...g, hours: g.items.filter((s) => !deadSlot(s)).length || g.items.length }))
-    .sort((a, b) =>
-      a.date.localeCompare(b.date) ||
-      a.courtName.localeCompare(b.courtName) ||
-      a.items[0].start_time.localeCompare(b.items[0].start_time));
+  const runs = assembleRuns(booking.value?.slots ?? [], (s) => String(s.court));
+  return runs.map((run, i) => ({
+    key: `${run.court}|${run.startDate}|${i}`,
+    courtName: courtNames.value.get(run.court) ?? 'Court',
+    date: run.startDate,
+    items: run.pieces,
+    hours: run.pieces.filter((s) => !deadSlot(s)).length || run.pieces.length,
+    startAbs: run.startAbs,
+  })).sort((a, b) => a.startAbs - b.startAbs);
 });
 
 const allHoldsExpired = computed(() => {

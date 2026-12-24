@@ -158,7 +158,6 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  overnightEnd,
   closureBlocks,
   fetchDaySlots,
   hoursFor,
@@ -181,6 +180,7 @@ import {
 } from 'src/composables/useVenueAdmin';
 import { useNotify } from 'src/composables/useNotify';
 import { parseRateWindows, rateRange, runPrice } from 'src/utils/pricing';
+import { addDaysISO, occupancyIntervals, pieceToRow } from 'src/utils/overnightSlots';
 import {
   durationLabel,
   durationOptions,
@@ -320,9 +320,12 @@ function slotBlocked(start: number, end: number): boolean {
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   if (selectedDate.value === todayStr() && end <= nowMinutes) return true;
   if (selectedDate.value < todayStr()) return true;
-  return daySlots.value.some((slot) =>
-    rangesOverlap(start, end, minutesOf(slot.start_time), overnightEnd(minutesOf(slot.start_time), minutesOf(slot.end_time))),
-  );
+  // evening-frame occupancy: rows on the next date shift +1440 so post-midnight
+  // pieces block correctly; rows from other courts are excluded here
+  return occupancyIntervals(
+    daySlots.value.filter((slot) => slot.court === selectedCourt.value),
+    selectedDate.value,
+  ).some(([s, e]) => rangesOverlap(start, end, s, e));
 }
 
 function rangeAvailable(start: number, duration: number): boolean {
@@ -341,11 +344,14 @@ function buildSlots() {
   const end = start + selectedDuration.value;
   const rows = [];
   for (let piece = start; piece < end; piece += slotStep.value) {
+    // pieces starting past midnight are stored on the next date so the
+    // server's past-guard and collision checks see true times (see overnightSlots)
+    const row = pieceToRow(selectedDate.value, piece, Math.min(piece + slotStep.value, end));
     rows.push({
       court: selectedCourt.value,
-      date: selectedDate.value,
-      start: toHM(piece),
-      end: toHM(Math.min(piece + slotStep.value, end)),
+      date: row.date,
+      start: row.start,
+      end: row.end,
     });
   }
   return rows;
@@ -355,7 +361,8 @@ async function reloadDaySlots() {
   if (!selectedCourt.value || !selectedDate.value) return;
   slotsLoading.value = true;
   try {
-    daySlots.value = await fetchDaySlots([selectedCourt.value], selectedDate.value);
+    daySlots.value = await fetchDaySlots(
+      [selectedCourt.value], [selectedDate.value, addDaysISO(selectedDate.value, 1)]);
   } catch (err) {
     console.error('walk-in availability failed', err);
     daySlots.value = [];

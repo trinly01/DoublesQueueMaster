@@ -276,7 +276,7 @@ const FLOWS = [
   },
   {
     name: 'collision_check', icon: 'block',
-    description: 'On slot create: cancel if overlaps an EARLIER active slot (id<n.id = first-come wins, race-safe) or hits a closure',
+    description: 'On slot create: cancel if overlaps an EARLIER active slot (id<n.id = first-come wins, race-safe) or hits a closure. Absolute-time comparison across adjacent dates: overnight quanta are stored on the date their START falls on, so a piece spanning midnight physically reaches into the next date',
     trigger: 'event', options: { type: 'action', scope: ['items.create'], collections: ['book_booking_slots'] },
     ops: [
       normalizeId(),
@@ -287,9 +287,11 @@ const FLOWS = [
              EXISTS (SELECT 1 FROM book_booking_slots s
                WHERE s.court = n.court AND s.seq < n.seq
                  AND s.status IN ('held','confirmed')
-                 AND s.date = n.date
-                 AND EXTRACT(EPOCH FROM s.start_time) < EXTRACT(EPOCH FROM n.end_time) + CASE WHEN n.end_time <= n.start_time THEN 86400 ELSE 0 END
-                 AND EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END > EXTRACT(EPOCH FROM n.start_time))
+                 AND s.date IN (n.date - 1, n.date, n.date + 1)
+                 AND (s.date - n.date) * 86400 + EXTRACT(EPOCH FROM s.start_time)
+                   < EXTRACT(EPOCH FROM n.end_time) + CASE WHEN n.end_time <= n.start_time THEN 86400 ELSE 0 END
+                 AND (s.date - n.date) * 86400 + EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END
+                   > EXTRACT(EPOCH FROM n.start_time))
              OR EXISTS (SELECT 1 FROM book_closures cl
                JOIN book_courts c ON c.id = n.court
                WHERE cl.tenant = c.tenant

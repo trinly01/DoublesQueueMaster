@@ -65,6 +65,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { fetchMyBookings, peso, type BookBooking } from 'src/composables/useBooking';
+import { absStartMin } from 'src/utils/overnightSlots';
 
 defineOptions({ name: 'BookMyPage' });
 const tab = ref('upcoming');
@@ -81,19 +82,27 @@ const fmtTime = (t: string) => t.slice(0, 5);
 const fmt = (n: number | string | null | undefined) => peso(n, 2);
 
 const slotSummary = (b: BookBooking) => {
-  const s = (b.slots ?? [])[0];
+  const ordered = [...(b.slots ?? [])].sort((x, y) => absStartMin(x) - absStartMin(y));
+  const s = ordered[0];
   if (!s) return 'No slots';
-  const n = b.slots?.length ?? 1;
+  const n = ordered.length;
   return `${fmtDate(s.date)} ${fmtTime(s.start_time)} · ${n > 1 ? `${n} slots` : '1 slot'}`;
 };
 const tenantName = (b: BookBooking) => (b.tenant as unknown as { name?: string })?.name ?? '';
 
 const isUpcoming = (b: BookBooking) => {
   if (['cancelled', 'expired', 'rejected', 'no_show', 'completed'].includes(b.status)) return false;
-  const s = (b.slots ?? [])[0];
-  if (!s?.date) return false;
-  const end = new Date(`${s.date}T${s.end_time ?? '23:59'}`);
-  return end.getTime() > Date.now();
+  const slots = b.slots ?? [];
+  if (!slots.length) return false;
+  // latest end across pieces, unwrapping overnight ends (end <= start means the
+  // piece crosses into the next day) — interpreted in local time like the rest
+  // of the app
+  const endMs = Math.max(...slots.map((s) => {
+    const end = new Date(`${s.date}T${s.end_time ?? '23:59'}`);
+    if ((s.end_time ?? '') <= (s.start_time ?? '')) end.setDate(end.getDate() + 1);
+    return end.getTime();
+  }));
+  return endMs > Date.now();
 };
 
 const shown = computed(() =>
