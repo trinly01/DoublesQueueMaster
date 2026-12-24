@@ -117,6 +117,60 @@ const FLOWS = [
     ],
   },
   {
+    name: 'customer_link', icon: 'link',
+    description: 'Booking create/update with no linked customer: match email (exact) or phone (last 10 digits) to a user account and link it — walk-ins resolve silently, no desk friction',
+    trigger: 'event', options: { type: 'action', scope: ['items.create', 'items.update'], collections: ['book_bookings'] },
+    ops: [
+      normalizeId(),
+      { name: 'link_customer', key: 'link_customer', type: 'likha_sql', options: sql(
+        `UPDATE book_bookings b SET customer = sub.uid FROM (
+           SELECT u.id AS uid,
+                  CASE WHEN lower(u.email) = lower(b2.customer_email) THEN 0 ELSE 1 END AS pref
+           FROM directus_users u, book_bookings b2
+           WHERE b2.id = ? AND (
+             (b2.customer_email IS NOT NULL AND b2.customer_email <> ''
+              AND lower(u.email) = lower(b2.customer_email))
+             OR (u.phone IS NOT NULL AND u.phone <> '' AND b2.customer_phone IS NOT NULL
+              AND length(regexp_replace(b2.customer_phone, '[^0-9]', '', 'g')) >= 10
+              AND right(regexp_replace(u.phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(b2.customer_phone, '[^0-9]', '', 'g'), 10))
+           )
+           ORDER BY pref, u.id
+           LIMIT 1
+         ) sub
+         WHERE b.id = ? AND b.customer IS NULL`,
+        [T('normalize.itemId'), T('normalize.itemId')]) },
+    ],
+  },
+  {
+    name: 'customer_claim', icon: 'how_to_reg',
+    description: 'User registers or updates email/phone: retro-link their past unlinked bookings — walk in as a guest, register later, history appears in My Bookings',
+    trigger: 'event', options: { type: 'action', scope: ['items.create', 'items.update'], collections: ['directus_users'] },
+    ops: [
+      { name: 'guard', key: 'guard', type: 'exec', options: { code:
+        `module.exports = async function(data) {
+          const t = data.$trigger || {};
+          const p = t.payload || {};
+          const isCreate = t.event === 'items.create';
+          const touched = 'phone' in p || 'email' in p;
+          if (!isCreate && !touched) throw new Error('skip: identity fields unchanged');
+          const id = t.key ?? (t.keys && t.keys[0]) ?? (p.keys && p.keys[0]) ?? p.id ?? (p.item && p.item.id);
+          if (!id) throw new Error('skip: no user id');
+          return { userId: id };
+        };` } },
+      { name: 'claim_bookings', key: 'claim_bookings', type: 'likha_sql', options: sql(
+        `UPDATE book_bookings b SET customer = u.id
+         FROM directus_users u
+         WHERE u.id = ? AND b.customer IS NULL AND (
+           (b.customer_email IS NOT NULL AND b.customer_email <> ''
+            AND lower(b.customer_email) = lower(u.email))
+           OR (u.phone IS NOT NULL AND u.phone <> '' AND b.customer_phone IS NOT NULL
+            AND length(regexp_replace(b.customer_phone, '[^0-9]', '', 'g')) >= 10
+            AND right(regexp_replace(u.phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(b.customer_phone, '[^0-9]', '', 'g'), 10))
+         )`,
+        [T('guard.userId')]) },
+    ],
+  },
+  {
     name: 'slot_init', icon: 'schedule',
     description: 'On slot create: duration, hold expiry, price snapshot, sync status to parent booking',
     trigger: 'event', options: { type: 'action', scope: ['items.create'], collections: ['book_booking_slots'] },

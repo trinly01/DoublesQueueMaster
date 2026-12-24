@@ -164,121 +164,11 @@
     ]
   },
   {
-    "id": "0f71e9ff-635b-4760-aad6-48a2ac8eb8fb",
-    "name": "booking_cancelled",
-    "icon": "cancel",
+    "id": "227351e2-94e2-4d58-af8e-40cb743bcaa4",
+    "name": "customer_claim",
+    "icon": "how_to_reg",
     "color": null,
-    "description": "On booking→cancelled: release held slots so the court reopens",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.update"
-      ],
-      "collections": [
-        "book_bookings"
-      ]
-    },
-    "operation": "2262ab93-1cf2-467c-a67f-f2852737b52d",
-    "date_created": "2026-12-23T15:46:09.489Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:50",
-    "flow_manager_run_counter": 1,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 1,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "15682ca5-c665-4d54-a643-0852d9757c7c",
-        "name": "release_slots",
-        "key": "release_slots",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_booking_slots SET status='released', held_until=NULL\n         WHERE booking = ? AND status IN ('held','confirmed')",
-          "binding": [
-            "{{guard.bookingId}}"
-          ]
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "0f71e9ff-635b-4760-aad6-48a2ac8eb8fb",
-        "date_created": "2026-12-23T15:46:09.655Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "2262ab93-1cf2-467c-a67f-f2852737b52d",
-        "name": "guard",
-        "key": "guard",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const id = (t.keys && t.keys[0]) ?? (p.keys && p.keys[0]) ?? p.id;\n          if (p.status !== 'cancelled' || !id) throw new Error('skip: not a cancel');\n          return { bookingId: id };\n        };"
-        },
-        "resolve": "15682ca5-c665-4d54-a643-0852d9757c7c",
-        "reject": null,
-        "flow": "0f71e9ff-635b-4760-aad6-48a2ac8eb8fb",
-        "date_created": "2026-12-23T15:46:09.804Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
-    "id": "10ec3b00-6662-447c-a024-84d0c6c33cc9",
-    "name": "hold_expire_sweeper",
-    "icon": "timer_off",
-    "color": null,
-    "description": "Every 5 min: release expired holds; expire stale unpaid bookings",
-    "status": "active",
-    "trigger": "schedule",
-    "accountability": "all",
-    "options": {
-      "cron": "*/5 * * * *"
-    },
-    "operation": "21e0bb47-cffb-4b71-9cba-f1d0c7788375",
-    "date_created": "2026-12-23T15:46:10.659Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:50:00",
-    "flow_manager_run_counter": 1,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 1,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "21e0bb47-cffb-4b71-9cba-f1d0c7788375",
-        "name": "sweep",
-        "key": "sweep",
-        "type": "likha_sql",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "sql": "WITH released AS (\n           UPDATE book_booking_slots SET status='released'\n           WHERE status='held' AND held_until IS NOT NULL AND held_until < now()\n           RETURNING booking\n         ), expired AS (\n           UPDATE book_bookings b SET status='expired', payment_status='failed'\n           FROM book_tenants t\n           WHERE b.tenant = t.id AND b.status='pending_payment'\n             AND b.date_created < now() - make_interval(\n                   mins => COALESCE(t.payment_timeout_minutes, 15) + 10)\n             -- a pending proof is the venue's move — don't expire under review\n             AND NOT EXISTS (SELECT 1 FROM book_payment_proofs pp\n                             WHERE pp.booking = b.id AND pp.status = 'pending')\n             AND NOT EXISTS (SELECT 1 FROM book_booking_slots s\n                             WHERE s.booking=b.id\n                               AND (s.status='confirmed'\n                                    OR (s.status='held'\n                                        AND (s.held_until IS NULL OR s.held_until > now()))))\n           RETURNING b.id\n         )\n         SELECT (SELECT count(*) FROM released) AS released, (SELECT count(*) FROM expired) AS expired",
-          "binding": []
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "10ec3b00-6662-447c-a024-84d0c6c33cc9",
-        "date_created": "2026-12-23T15:46:10.900Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
-    "id": "14719dc2-408b-4b7e-8510-080fbeeda31d",
-    "name": "booking_totals",
-    "icon": "calculate",
-    "color": null,
-    "description": "On slot create/update: recompute booking subtotal + total (delete gap: slot row gone)",
+    "description": "User registers or updates email/phone: retro-link their past unlinked bookings — walk in as a guest, register later, history appears in My Bookings",
     "status": "active",
     "trigger": "event",
     "accountability": "all",
@@ -289,54 +179,54 @@
         "items.update"
       ],
       "collections": [
-        "book_booking_slots"
+        "directus_users"
       ]
     },
-    "operation": "f37c0ed8-9068-4209-bca0-0c2faa751821",
-    "date_created": "2026-12-23T15:46:08.277Z",
+    "operation": "46b888fc-ca59-49e4-8f23-13a5e290d7c5",
+    "date_created": "2026-12-24T05:14:37.288Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:47",
-    "flow_manager_run_counter": 3,
+    "flow_manager_last_run_at": "2026-12-24T13:16:11",
+    "flow_manager_run_counter": 4,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 2,
+    "flow_manager_success_counter": 4,
     "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "74f6fb28-b952-405c-bd42-5dc21a081fa5",
-        "name": "recompute",
-        "key": "recompute",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_bookings b SET\n           subtotal = COALESCE((SELECT SUM(COALESCE(s.price,\n               ROUND(COALESCE((\n                 SELECT (w.val->>'rate')::numeric\n                 FROM jsonb_array_elements(\n                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n                 ) WITH ORDINALITY AS w(val, ord)\n                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n                 ORDER BY w.ord LIMIT 1\n               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))\n             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant\n             WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0),\n           total = COALESCE((SELECT SUM(COALESCE(s.price,\n               ROUND(COALESCE((\n                 SELECT (w.val->>'rate')::numeric\n                 FROM jsonb_array_elements(\n                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n                 ) WITH ORDINALITY AS w(val, ord)\n                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n                 ORDER BY w.ord LIMIT 1\n               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))\n             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant\n             WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0)\n             + COALESCE(b.platform_fee, 0)\n         WHERE b.id = (SELECT booking FROM book_booking_slots WHERE id = ?)",
-          "binding": [
-            "{{normalize_slot.itemId}}"
-          ]
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "14719dc2-408b-4b7e-8510-080fbeeda31d",
-        "date_created": "2026-12-23T15:46:08.436Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "f37c0ed8-9068-4209-bca0-0c2faa751821",
-        "name": "normalize",
-        "key": "normalize_slot",
+        "id": "46b888fc-ca59-49e4-8f23-13a5e290d7c5",
+        "name": "guard",
+        "key": "guard",
         "type": "exec",
         "position_x": 30,
         "position_y": 10,
         "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const isCreate = t.event === 'items.create';\n          const touched = 'phone' in p || 'email' in p;\n          if (!isCreate && !touched) throw new Error('skip: identity fields unchanged');\n          const id = t.key ?? (t.keys && t.keys[0]) ?? (p.keys && p.keys[0]) ?? p.id ?? (p.item && p.item.id);\n          if (!id) throw new Error('skip: no user id');\n          return { userId: id };\n        };"
         },
-        "resolve": "74f6fb28-b952-405c-bd42-5dc21a081fa5",
+        "resolve": "911db8e1-d448-4395-9707-7296e2cd5517",
         "reject": null,
-        "flow": "14719dc2-408b-4b7e-8510-080fbeeda31d",
-        "date_created": "2026-12-23T15:46:08.600Z",
+        "flow": "227351e2-94e2-4d58-af8e-40cb743bcaa4",
+        "date_created": "2026-12-24T05:14:38.156Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "911db8e1-d448-4395-9707-7296e2cd5517",
+        "name": "claim_bookings",
+        "key": "claim_bookings",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE book_bookings b SET customer = u.id\n         FROM directus_users u\n         WHERE u.id = ? AND b.customer IS NULL AND (\n           (b.customer_email IS NOT NULL AND b.customer_email <> ''\n            AND lower(b.customer_email) = lower(u.email))\n           OR (u.phone IS NOT NULL AND u.phone <> '' AND b.customer_phone IS NOT NULL\n            AND length(regexp_replace(b.customer_phone, '[^0-9]', '', 'g')) >= 10\n            AND right(regexp_replace(u.phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(b.customer_phone, '[^0-9]', '', 'g'), 10))\n         )",
+          "binding": [
+            "{{guard.userId}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "227351e2-94e2-4d58-af8e-40cb743bcaa4",
+        "date_created": "2026-12-24T05:14:37.735Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -395,6 +285,78 @@
         "reject": null,
         "flow": "237d6617-836d-400a-a936-91ecb48c138e",
         "date_created": "2026-11-11T06:04:20.027Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
+    "id": "238b8f19-9710-4c7d-8e3b-46c4b9f126f7",
+    "name": "child_record_guard",
+    "icon": "shield",
+    "color": null,
+    "description": "On slot/payment/proof/photo create: delete rows the creator is not allowed to attach (deep-filter validation cannot run on create)",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_booking_slots",
+        "book_payments",
+        "book_payment_proofs",
+        "book_court_photos"
+      ]
+    },
+    "operation": "0227c503-7941-4677-bb36-8cafeca8a3a0",
+    "date_created": "2026-12-24T05:15:38.778Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:00",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 4,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "0227c503-7941-4677-bb36-8cafeca8a3a0",
+        "name": "guard_ctx",
+        "key": "guard_ctx",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const id = t.key ?? p.id ?? (p.item && p.item.id);\n          const acc = data.$accountability || {};\n          if (id == null) throw new Error('no item id in trigger');\n          return { itemId: id, uid: acc.user ?? null, isAdmin: !!acc.admin };\n        };"
+        },
+        "resolve": "96e6e2c8-566e-48c7-83cc-267a1766fe51",
+        "reject": null,
+        "flow": "238b8f19-9710-4c7d-8e3b-46c4b9f126f7",
+        "date_created": "2026-12-24T05:15:39.532Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "96e6e2c8-566e-48c7-83cc-267a1766fe51",
+        "name": "guard_sweep",
+        "key": "guard_sweep",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "WITH ctx AS (\n           SELECT ?::uuid AS id, ?::uuid AS uid, ?::boolean AS is_admin\n         ), bad AS (\n           SELECT id, uid FROM ctx WHERE uid IS NOT NULL AND NOT is_admin\n         ), d_slots AS (\n           DELETE FROM book_booking_slots s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_pay AS (\n           DELETE FROM book_payments s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_proof AS (\n           DELETE FROM book_payment_proofs s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_photos AS (\n           DELETE FROM book_court_photos ph\n           USING book_courts c, bad\n           WHERE ph.id = bad.id AND c.id = ph.court\n             AND NOT EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = c.tenant)\n           RETURNING ph.id\n         )\n         SELECT (SELECT count(*) FROM d_slots) AS slots,\n                (SELECT count(*) FROM d_pay) AS payments,\n                (SELECT count(*) FROM d_proof) AS proofs,\n                (SELECT count(*) FROM d_photos) AS photos",
+          "binding": [
+            "{{guard_ctx.itemId}}",
+            "{{guard_ctx.uid}}",
+            "{{guard_ctx.isAdmin}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "238b8f19-9710-4c7d-8e3b-46c4b9f126f7",
+        "date_created": "2026-12-24T05:15:39.181Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -542,204 +504,6 @@
     ]
   },
   {
-    "id": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-    "name": "proof_pending",
-    "icon": "upload_file",
-    "color": null,
-    "description": "Proof uploaded → booking.payment_status=pending_verification + tenant email alert",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.create"
-      ],
-      "collections": [
-        "book_payment_proofs"
-      ]
-    },
-    "operation": "c5935c5f-761b-4619-8d77-1dc6a4f64f3d",
-    "date_created": "2026-12-23T15:46:13.723Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "102491db-55f5-4a0f-b78b-a9d150395bbe",
-        "name": "guard_email",
-        "key": "guard_email",
-        "type": "exec",
-        "position_x": 150,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const email = data.read_venue && data.read_venue.contact_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
-        },
-        "resolve": "f0fb3eeb-8b79-4824-815e-ec44b9235382",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.046Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "4b1d52d0-ed96-462e-b527-e0fc7dbbbd57",
-        "name": "read_booking",
-        "key": "read_booking",
-        "type": "item-read",
-        "position_x": 90,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_payment_proofs",
-          "key": [
-            "{{normalize.itemId}}"
-          ],
-          "fields": [
-            "booking"
-          ]
-        },
-        "resolve": "8a3f1fba-49c1-480c-99eb-4a5988e96326",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.526Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "8a3f1fba-49c1-480c-99eb-4a5988e96326",
-        "name": "read_tenant",
-        "key": "read_tenant",
-        "type": "item-read",
-        "position_x": 110,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_bookings",
-          "key": [
-            "{{read_booking.booking}}"
-          ],
-          "fields": [
-            "ref",
-            "tenant",
-            "customer_name"
-          ]
-        },
-        "resolve": "fb0bdf3f-8e3d-4d54-80a2-4d6106d4175c",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.363Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "b8a7d110-e18c-4a3f-9841-379d42dd8f0e",
-        "name": "mark_pending",
-        "key": "mark_pending",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_bookings b SET payment_status='pending_verification'\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND b.id = p.booking\n           AND b.payment_status IN ('unpaid','pending_verification')\n           AND b.status = 'pending_payment'",
-          "binding": [
-            "{{normalize.itemId}}"
-          ]
-        },
-        "resolve": "badcb745-23e2-4fe9-b1c5-b0491cec3335",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.848Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "badcb745-23e2-4fe9-b1c5-b0491cec3335",
-        "name": "extend_hold",
-        "key": "extend_hold",
-        "type": "likha_sql",
-        "position_x": 70,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_booking_slots s SET held_until = GREATEST(s.held_until, now() + interval '24 hours')\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND s.booking = p.booking AND s.status = 'held'",
-          "binding": [
-            "{{normalize.itemId}}"
-          ]
-        },
-        "resolve": "4b1d52d0-ed96-462e-b527-e0fc7dbbbd57",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.677Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "c5935c5f-761b-4619-8d77-1dc6a4f64f3d",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "b8a7d110-e18c-4a3f-9841-379d42dd8f0e",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:15.051Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "f0fb3eeb-8b79-4824-815e-ec44b9235382",
-        "name": "alert_tenant",
-        "key": "alert_tenant",
-        "type": "mail",
-        "position_x": 170,
-        "position_y": 10,
-        "options": {
-          "type": "markdown",
-          "to": [
-            "{{read_venue.contact_email}}"
-          ],
-          "subject": "Proof to verify — {{read_tenant.ref}} ({{read_venue.name}})",
-          "body": "A customer uploaded proof of payment for booking **{{read_tenant.ref}}** ({{read_tenant.customer_name}}).\n\nOpen Directus → Booking → Payment Proofs → filter status = pending.\n\n— Zyberlab Booking"
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:13.891Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "fb0bdf3f-8e3d-4d54-80a2-4d6106d4175c",
-        "name": "read_venue",
-        "key": "read_venue",
-        "type": "item-read",
-        "position_x": 130,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_tenants",
-          "key": [
-            "{{read_tenant.tenant}}"
-          ],
-          "fields": [
-            "name",
-            "contact_email"
-          ]
-        },
-        "resolve": "102491db-55f5-4a0f-b78b-a9d150395bbe",
-        "reject": null,
-        "flow": "26efdeed-1851-4bdc-a508-e3bcec551de0",
-        "date_created": "2026-12-23T15:46:14.203Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
     "id": "2901a17e-1855-43b9-be5d-98b53f82799c",
     "name": "create payment link",
     "icon": "bolt",
@@ -856,6 +620,75 @@
         "reject": null,
         "flow": "2901a17e-1855-43b9-be5d-98b53f82799c",
         "date_created": "2026-06-04T11:52:10.744Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
+    "id": "29a32c05-2458-41b5-88aa-15387421ddb8",
+    "name": "customer_link",
+    "icon": "link",
+    "color": null,
+    "description": "Booking create/update with no linked customer: match email (exact) or phone (last 10 digits) to a user account and link it — walk-ins resolve silently, no desk friction",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create",
+        "items.update"
+      ],
+      "collections": [
+        "book_bookings"
+      ]
+    },
+    "operation": "a21684c9-4c31-4651-ac9e-d29dd9f4e1cc",
+    "date_created": "2026-12-24T05:14:33.991Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:10",
+    "flow_manager_run_counter": 8,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 8,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "a21684c9-4c31-4651-ac9e-d29dd9f4e1cc",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "ea543132-4245-4415-8ab8-83078e9bd26b",
+        "reject": null,
+        "flow": "29a32c05-2458-41b5-88aa-15387421ddb8",
+        "date_created": "2026-12-24T05:14:34.755Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "ea543132-4245-4415-8ab8-83078e9bd26b",
+        "name": "link_customer",
+        "key": "link_customer",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE book_bookings b SET customer = sub.uid FROM (\n           SELECT u.id AS uid,\n                  CASE WHEN lower(u.email) = lower(b2.customer_email) THEN 0 ELSE 1 END AS pref\n           FROM directus_users u, book_bookings b2\n           WHERE b2.id = ? AND (\n             (b2.customer_email IS NOT NULL AND b2.customer_email <> ''\n              AND lower(u.email) = lower(b2.customer_email))\n             OR (u.phone IS NOT NULL AND u.phone <> '' AND b2.customer_phone IS NOT NULL\n              AND length(regexp_replace(b2.customer_phone, '[^0-9]', '', 'g')) >= 10\n              AND right(regexp_replace(u.phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(b2.customer_phone, '[^0-9]', '', 'g'), 10))\n           )\n           ORDER BY pref, u.id\n           LIMIT 1\n         ) sub\n         WHERE b.id = ? AND b.customer IS NULL",
+          "binding": [
+            "{{normalize.itemId}}",
+            "{{normalize.itemId}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "29a32c05-2458-41b5-88aa-15387421ddb8",
+        "date_created": "2026-12-24T05:14:34.401Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -1374,11 +1207,11 @@
     ]
   },
   {
-    "id": "3a061501-7d2d-4cac-ba47-2ee1eb3f3730",
-    "name": "slot_init",
-    "icon": "schedule",
+    "id": "3117ad08-7088-4d79-81db-548d17e20157",
+    "name": "proof_pending",
+    "icon": "upload_file",
     "color": null,
-    "description": "On slot create: duration, hold expiry, price snapshot, sync status to parent booking",
+    "description": "Proof uploaded → booking.payment_status=pending_verification + tenant email alert",
     "status": "active",
     "trigger": "event",
     "accountability": "all",
@@ -1388,23 +1221,47 @@
         "items.create"
       ],
       "collections": [
-        "book_booking_slots"
+        "book_payment_proofs"
       ]
     },
-    "operation": "39e70e24-cffe-4921-8545-196d13e0d4c2",
-    "date_created": "2026-12-23T15:46:05.076Z",
+    "operation": "193afa60-236d-4af3-9b8a-3761c7fcb01b",
+    "date_created": "2026-12-24T05:15:01.039Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:47",
-    "flow_manager_run_counter": 3,
-    "flow_manager_last_run_operation": "754a4cc2-b0e7-4eb7-8127-7d0cffb7bc26",
-    "flow_manager_last_run_message": "WITH cur AS (\n           SELECT booking, court, date FROM book_booking_slots WHERE id = $1\n         ),\n         base AS (\n           SELECT s2.id, s2.court, s2.date, s2.seq,\n             EXTRACT(EPOCH FROM s2.start_time) AS st,\n             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en\n           FROM book_booking_slots s2, cur\n           WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')\n         ),\n         sib AS (\n           SELECT id, court, date, st, en,\n             LAG(en)  OVER w AS prev_en,\n             LEAD(st) OVER w AS next_st\n           FROM base\n           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)\n         ),\n         gaps AS (\n           SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s\n           JOIN LATERAL (VALUES\n             (s.prev_en, s.st),\n             (s.en, s.next_st)\n           ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL\n         ),\n         bad AS (\n           SELECT DISTINCT g.slot_id\n           FROM gaps g\n           JOIN book_courts c ON c.id = g.court\n           JOIN book_tenants t ON t.id = c.tenant\n           WHERE t.allow_non_contiguous_slots IS NOT TRUE\n             AND g.a <> g.b\n             AND EXISTS (\n               SELECT 1 FROM generate_series(\n                 FLOOR(g.a / 60),\n                 CEIL(g.b / 60) - 1,\n                 COALESCE(t.slot_minutes, 60)\n               ) AS m\n               WHERE NOT (\n                 EXISTS (SELECT 1 FROM book_booking_slots o\n                         WHERE o.court = g.court AND o.date = g.date\n                           AND o.booking <> (SELECT booking FROM cur)\n                           AND o.status IN ('held','confirmed')\n                           AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)\n                 OR EXISTS (SELECT 1 FROM book_closures cl\n                            JOIN book_courts c2 ON c2.id = g.court\n                            WHERE cl.tenant = c2.tenant\n                              AND (cl.court = g.court OR cl.court IS NULL)\n                              AND COALESCE(cl.date_start, cl.date) <= g.date\n                              AND COALESCE(cl.date_end, cl.date) >= g.date\n                              AND (cl.all_day\n                                   OR (EXTRACT(EPOCH FROM COALESCE(cl.start_time, '00:00'::time)) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                                       AND EXTRACT(EPOCH FROM COALESCE(cl.end_time, '23:59:59'::time)) > m * 60)))\n               )\n             )\n         )\n         UPDATE book_booking_slots SET status = 'cancelled'\n         WHERE id IN (SELECT slot_id FROM bad) AND status IN ('held','confirmed') - column g.court does not exist",
+    "flow_manager_last_run_at": null,
+    "flow_manager_run_counter": 0,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
     "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 3,
+    "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "39e70e24-cffe-4921-8545-196d13e0d4c2",
+        "id": "097b03b4-7c39-4e4a-aace-a31c4b07205a",
+        "name": "read_booking",
+        "key": "read_booking",
+        "type": "item-read",
+        "position_x": 90,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_payment_proofs",
+          "key": [
+            "{{normalize.itemId}}"
+          ],
+          "fields": [
+            "booking"
+          ]
+        },
+        "resolve": "6b8ac3a4-c9bf-46f8-a997-cdf1995c9b43",
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:02.842Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "193afa60-236d-4af3-9b8a-3761c7fcb01b",
         "name": "normalize",
         "key": "normalize",
         "type": "exec",
@@ -1413,48 +1270,203 @@
         "options": {
           "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
         },
-        "resolve": "6fcece7d-ccfa-40f7-a6d9-0df6ff6c0b76",
+        "resolve": "b7fb5a66-d4e1-415e-88a6-0dfc4836d146",
         "reject": null,
-        "flow": "3a061501-7d2d-4cac-ba47-2ee1eb3f3730",
-        "date_created": "2026-12-23T15:46:05.607Z",
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:04.126Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "6fcece7d-ccfa-40f7-a6d9-0df6ff6c0b76",
-        "name": "init_slot",
-        "key": "init_slot",
+        "id": "6b8ac3a4-c9bf-46f8-a997-cdf1995c9b43",
+        "name": "read_tenant",
+        "key": "read_tenant",
+        "type": "item-read",
+        "position_x": 110,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_bookings",
+          "key": [
+            "{{read_booking.booking}}"
+          ],
+          "fields": [
+            "ref",
+            "tenant",
+            "customer_name"
+          ]
+        },
+        "resolve": "96fa00b8-3eed-4734-bc4c-13e1494101b3",
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:02.493Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "7015e4d7-7b09-49c6-b03d-366ef7d94857",
+        "name": "guard_email",
+        "key": "guard_email",
+        "type": "exec",
+        "position_x": 150,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const email = data.read_venue && data.read_venue.contact_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
+        },
+        "resolve": "d93ae08c-b8ad-4cc3-b79b-849d6727b84a",
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:01.757Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "96fa00b8-3eed-4734-bc4c-13e1494101b3",
+        "name": "read_venue",
+        "key": "read_venue",
+        "type": "item-read",
+        "position_x": 130,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_tenants",
+          "key": [
+            "{{read_tenant.tenant}}"
+          ],
+          "fields": [
+            "name",
+            "contact_email"
+          ]
+        },
+        "resolve": "7015e4d7-7b09-49c6-b03d-366ef7d94857",
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:02.131Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "b7fb5a66-d4e1-415e-88a6-0dfc4836d146",
+        "name": "mark_pending",
+        "key": "mark_pending",
         "type": "likha_sql",
         "position_x": 50,
         "position_y": 10,
         "options": {
-          "sql": "UPDATE book_booking_slots s SET\n           duration_minutes = GREATEST(0, ROUND((EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 60))::int,\n           status = CASE\n             WHEN c.tenant <> b.tenant\n               OR COALESCE(c.status, 'active') <> 'active'\n               OR t.status IS DISTINCT FROM 'active'\n               OR (s.date + s.start_time) <\n                  (now() AT TIME ZONE COALESCE(t.timezone, 'Asia/Manila') - interval '2 hours')\n             THEN 'cancelled'\n             WHEN b.status = 'confirmed' AND s.status = 'held' THEN 'confirmed'\n             ELSE s.status END,\n           held_until = CASE WHEN s.status = 'held' AND b.status <> 'confirmed'\n                              AND c.tenant = b.tenant\n                              AND COALESCE(c.status, 'active') = 'active'\n                              AND t.status IS NOT DISTINCT FROM 'active'\n                             THEN now() + make_interval(mins => GREATEST(COALESCE(t.payment_timeout_minutes, 15), 1))\n                             ELSE s.held_until END,\n           price = COALESCE(s.price, ROUND(COALESCE((\n             SELECT (w.val->>'rate')::numeric\n             FROM jsonb_array_elements(\n               CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n             ) WITH ORDINALITY AS w(val, ord)\n             WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n             ORDER BY w.ord LIMIT 1\n           ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2))\n         FROM book_bookings b, book_courts c, book_tenants t\n         WHERE s.id = ? AND b.id = s.booking AND c.id = s.court AND t.id = c.tenant",
+          "sql": "UPDATE book_bookings b SET payment_status='pending_verification'\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND b.id = p.booking\n           AND b.payment_status IN ('unpaid','pending_verification')\n           AND b.status = 'pending_payment'",
           "binding": [
             "{{normalize.itemId}}"
           ]
         },
-        "resolve": "754a4cc2-b0e7-4eb7-8127-7d0cffb7bc26",
+        "resolve": "cb213954-0e50-4915-a81e-131fc5fc11ff",
         "reject": null,
-        "flow": "3a061501-7d2d-4cac-ba47-2ee1eb3f3730",
-        "date_created": "2026-12-23T15:46:05.445Z",
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:03.624Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "754a4cc2-b0e7-4eb7-8127-7d0cffb7bc26",
-        "name": "contiguity_sweep",
-        "key": "contiguity_sweep",
+        "id": "cb213954-0e50-4915-a81e-131fc5fc11ff",
+        "name": "extend_hold",
+        "key": "extend_hold",
         "type": "likha_sql",
         "position_x": 70,
         "position_y": 10,
         "options": {
-          "sql": "WITH cur AS (\n           SELECT booking, court, date FROM book_booking_slots WHERE id = ?\n         ),\n         base AS (\n           SELECT s2.id, s2.court, s2.date, s2.seq,\n             EXTRACT(EPOCH FROM s2.start_time) AS st,\n             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en\n           FROM book_booking_slots s2, cur\n           WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')\n         ),\n         sib AS (\n           SELECT id, court, date, st, en,\n             LAG(en)  OVER w AS prev_en,\n             LEAD(st) OVER w AS next_st\n           FROM base\n           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)\n         ),\n         gaps AS (\n           SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s\n           JOIN LATERAL (VALUES\n             (s.prev_en, s.st),\n             (s.en, s.next_st)\n           ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL\n         ),\n         bad AS (\n           SELECT DISTINCT g.slot_id\n           FROM gaps g\n           JOIN book_courts c ON c.id = g.court\n           JOIN book_tenants t ON t.id = c.tenant\n           WHERE t.allow_non_contiguous_slots IS NOT TRUE\n             AND g.a <> g.b\n             AND EXISTS (\n               SELECT 1 FROM generate_series(\n                 FLOOR(g.a / 60),\n                 CEIL(g.b / 60) - 1,\n                 COALESCE(t.slot_minutes, 60)\n               ) AS m\n               WHERE NOT (\n                 EXISTS (SELECT 1 FROM book_booking_slots o\n                         WHERE o.court = g.court AND o.date = g.date\n                           AND o.booking <> (SELECT booking FROM cur)\n                           AND o.status IN ('held','confirmed')\n                           AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)\n                 OR EXISTS (SELECT 1 FROM book_closures cl\n                            JOIN book_courts c2 ON c2.id = g.court\n                            WHERE cl.tenant = c2.tenant\n                              AND (cl.court = g.court OR cl.court IS NULL)\n                              AND COALESCE(cl.date_start, cl.date) <= g.date\n                              AND COALESCE(cl.date_end, cl.date) >= g.date\n                              AND (cl.all_day\n                                   OR (EXTRACT(EPOCH FROM COALESCE(cl.start_time, '00:00'::time)) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                                       AND EXTRACT(EPOCH FROM COALESCE(cl.end_time, '23:59:59'::time)) > m * 60)))\n               )\n             )\n         )\n         UPDATE book_booking_slots SET status = 'cancelled'\n         WHERE id IN (SELECT slot_id FROM bad) AND status IN ('held','confirmed')",
+          "sql": "UPDATE book_booking_slots s SET held_until = GREATEST(s.held_until, now() + interval '24 hours')\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND s.booking = p.booking AND s.status = 'held'",
+          "binding": [
+            "{{normalize.itemId}}"
+          ]
+        },
+        "resolve": "097b03b4-7c39-4e4a-aace-a31c4b07205a",
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:03.198Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "d93ae08c-b8ad-4cc3-b79b-849d6727b84a",
+        "name": "alert_tenant",
+        "key": "alert_tenant",
+        "type": "mail",
+        "position_x": 170,
+        "position_y": 10,
+        "options": {
+          "type": "markdown",
+          "to": [
+            "{{read_venue.contact_email}}"
+          ],
+          "subject": "Proof to verify — {{read_tenant.ref}} ({{read_venue.name}})",
+          "body": "A customer uploaded proof of payment for booking **{{read_tenant.ref}}** ({{read_tenant.customer_name}}).\n\nOpen Directus → Booking → Payment Proofs → filter status = pending.\n\n— Zyberlab Booking"
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "3117ad08-7088-4d79-81db-548d17e20157",
+        "date_created": "2026-12-24T05:15:01.398Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
+    "id": "33cd1539-e929-4acd-9fd3-045ab3d44bb1",
+    "name": "booking_ref",
+    "icon": "tag",
+    "color": null,
+    "description": "Assign BK-YYYY-NNNN ref on booking create",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_bookings"
+      ]
+    },
+    "operation": "03767f60-85dd-475b-a960-d607497b7383",
+    "date_created": "2026-12-24T05:14:29.905Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:00",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 4,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "03767f60-85dd-475b-a960-d607497b7383",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "f5e62a78-50ec-41b4-8f2e-105bf369fdbd",
+        "reject": null,
+        "flow": "33cd1539-e929-4acd-9fd3-045ab3d44bb1",
+        "date_created": "2026-12-24T05:14:31.020Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "f5e62a78-50ec-41b4-8f2e-105bf369fdbd",
+        "name": "assign_ref",
+        "key": "assign_ref",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE book_bookings SET ref = 'BK-' || to_char(now(),'YYYY') || '-' || lpad(seq::text,4,'0')\n         WHERE id = ? AND (ref IS NULL OR ref = '')",
           "binding": [
             "{{normalize.itemId}}"
           ]
         },
         "resolve": null,
         "reject": null,
-        "flow": "3a061501-7d2d-4cac-ba47-2ee1eb3f3730",
-        "date_created": "2026-12-23T15:46:05.297Z",
+        "flow": "33cd1539-e929-4acd-9fd3-045ab3d44bb1",
+        "date_created": "2026-12-24T05:14:30.641Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -1482,12 +1494,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T19:40:32",
-    "flow_manager_run_counter": 5277,
+    "flow_manager_last_run_at": "2026-12-24T13:16:11",
+    "flow_manager_run_counter": 5285,
     "flow_manager_last_run_operation": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
     "flow_manager_last_run_message": "skip: not a manual rating change",
     "flow_manager_success_counter": 26,
-    "flow_manager_error_counter": 5234,
+    "flow_manager_error_counter": 5242,
     "operations": [
       {
         "id": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
@@ -2267,118 +2279,6 @@
     ]
   },
   {
-    "id": "4e191e05-7b25-4da9-82bc-3abef839100a",
-    "name": "booking_status_mail",
-    "icon": "mail",
-    "color": null,
-    "description": "Email customer on booking status changes (confirmed/cancelled/expired/no_show/completed)",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.update"
-      ],
-      "collections": [
-        "book_bookings"
-      ]
-    },
-    "operation": "2b91298a-8b8a-4f0d-bd5f-5ac8801ffbd0",
-    "date_created": "2026-12-23T15:46:25.762Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:50",
-    "flow_manager_run_counter": 1,
-    "flow_manager_last_run_operation": "12d1ee7e-e2c5-4d46-92a8-2fa5684ad7d3",
-    "flow_manager_last_run_message": "skip: no recipient email",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 1,
-    "operations": [
-      {
-        "id": "12d1ee7e-e2c5-4d46-92a8-2fa5684ad7d3",
-        "name": "guard_email",
-        "key": "guard_email",
-        "type": "exec",
-        "position_x": 70,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const email = data.read_booking && data.read_booking.customer_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
-        },
-        "resolve": "f7ef1bd8-6979-4b5c-8a65-f99de7c238c9",
-        "reject": null,
-        "flow": "4e191e05-7b25-4da9-82bc-3abef839100a",
-        "date_created": "2026-12-23T15:46:26.093Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "2b91298a-8b8a-4f0d-bd5f-5ac8801ffbd0",
-        "name": "guard",
-        "key": "guard",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id;\n          const ok = ['confirmed','cancelled','expired','no_show','completed'].includes(p.status);\n          if (!ok || !id) throw new Error('skip: not a notifiable transition');\n          return { bookingId: id };\n        };"
-        },
-        "resolve": "d8babf5d-ce9a-45c5-886d-5d329e3bb2ba",
-        "reject": null,
-        "flow": "4e191e05-7b25-4da9-82bc-3abef839100a",
-        "date_created": "2026-12-23T15:46:26.374Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "d8babf5d-ce9a-45c5-886d-5d329e3bb2ba",
-        "name": "read_booking",
-        "key": "read_booking",
-        "type": "item-read",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_bookings",
-          "key": [
-            "{{guard.bookingId}}"
-          ],
-          "fields": [
-            "ref",
-            "customer_email",
-            "customer_name",
-            "status"
-          ]
-        },
-        "resolve": "12d1ee7e-e2c5-4d46-92a8-2fa5684ad7d3",
-        "reject": null,
-        "flow": "4e191e05-7b25-4da9-82bc-3abef839100a",
-        "date_created": "2026-12-23T15:46:26.227Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "f7ef1bd8-6979-4b5c-8a65-f99de7c238c9",
-        "name": "notify",
-        "key": "notify",
-        "type": "mail",
-        "position_x": 90,
-        "position_y": 10,
-        "options": {
-          "type": "markdown",
-          "to": [
-            "{{read_booking.customer_email}}"
-          ],
-          "subject": "Booking {{read_booking.ref}} — {{read_booking.status}}",
-          "body": "Hi {{read_booking.customer_name}},\n\nYour booking **{{read_booking.ref}}** is now **{{read_booking.status}}**.\n\n— Zyberlab Booking"
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "4e191e05-7b25-4da9-82bc-3abef839100a",
-        "date_created": "2026-12-23T15:46:25.950Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
     "id": "522dac06-09a9-49e3-9d22-7c4ea2d5047e",
     "name": "court_limit_guard",
     "icon": "gavel",
@@ -2462,12 +2362,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-22T01:36:37",
-    "flow_manager_run_counter": 1246,
+    "flow_manager_last_run_at": "2026-12-24T04:48:58",
+    "flow_manager_run_counter": 1247,
     "flow_manager_last_run_operation": "df21b586-c08b-4ef5-95d3-993e45595cd3",
-    "flow_manager_last_run_message": "UPDATE dupr_connection \nSET singles_rating = $1, \n    doubles_rating = $2, \n    rating_updated_at = $3::timestamptz \nWHERE dupr_id = $4; - invalid input syntax for type real: \"null\"",
+    "flow_manager_last_run_message": "UPDATE dupr_connection \nSET singles_rating = $1, \n    doubles_rating = $2, \n    rating_updated_at = $3::timestamptz \nWHERE dupr_id = $4; - date/time field value out of range: \"1798058920\"",
     "flow_manager_success_counter": 108,
-    "flow_manager_error_counter": 999,
+    "flow_manager_error_counter": 1000,
     "operations": [
       {
         "id": "574ad7e0-6c33-4b75-8383-08314dbe81b0",
@@ -2571,6 +2471,118 @@
     ]
   },
   {
+    "id": "67b840f3-d1c3-47cd-9205-6b65f909dad8",
+    "name": "booking_status_mail",
+    "icon": "mail",
+    "color": null,
+    "description": "Email customer on booking status changes (confirmed/cancelled/expired/no_show/completed)",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.update"
+      ],
+      "collections": [
+        "book_bookings"
+      ]
+    },
+    "operation": "5891a33d-0c47-4819-9e5e-3a5a24e9e9fb",
+    "date_created": "2026-12-24T05:15:34.505Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:11",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "ce229296-5603-4647-b289-b50c1b23d4a5",
+    "flow_manager_last_run_message": "skip: no recipient email",
+    "flow_manager_success_counter": 1,
+    "flow_manager_error_counter": 3,
+    "operations": [
+      {
+        "id": "5891a33d-0c47-4819-9e5e-3a5a24e9e9fb",
+        "name": "guard",
+        "key": "guard",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id;\n          const ok = ['confirmed','cancelled','expired','no_show','completed'].includes(p.status);\n          if (!ok || !id) throw new Error('skip: not a notifiable transition');\n          return { bookingId: id };\n        };"
+        },
+        "resolve": "af48da31-7b0e-4dba-8541-89fac1bdc8a0",
+        "reject": null,
+        "flow": "67b840f3-d1c3-47cd-9205-6b65f909dad8",
+        "date_created": "2026-12-24T05:15:36.037Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "7dc85cd3-81cb-47f3-9271-7a09f04e4bdb",
+        "name": "notify",
+        "key": "notify",
+        "type": "mail",
+        "position_x": 90,
+        "position_y": 10,
+        "options": {
+          "type": "markdown",
+          "to": [
+            "{{read_booking.customer_email}}"
+          ],
+          "subject": "Booking {{read_booking.ref}} — {{read_booking.status}}",
+          "body": "Hi {{read_booking.customer_name}},\n\nYour booking **{{read_booking.ref}}** is now **{{read_booking.status}}**.\n\n— Zyberlab Booking"
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "67b840f3-d1c3-47cd-9205-6b65f909dad8",
+        "date_created": "2026-12-24T05:15:34.921Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "af48da31-7b0e-4dba-8541-89fac1bdc8a0",
+        "name": "read_booking",
+        "key": "read_booking",
+        "type": "item-read",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_bookings",
+          "key": [
+            "{{guard.bookingId}}"
+          ],
+          "fields": [
+            "ref",
+            "customer_email",
+            "customer_name",
+            "status"
+          ]
+        },
+        "resolve": "ce229296-5603-4647-b289-b50c1b23d4a5",
+        "reject": null,
+        "flow": "67b840f3-d1c3-47cd-9205-6b65f909dad8",
+        "date_created": "2026-12-24T05:15:35.693Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "ce229296-5603-4647-b289-b50c1b23d4a5",
+        "name": "guard_email",
+        "key": "guard_email",
+        "type": "exec",
+        "position_x": 70,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const email = data.read_booking && data.read_booking.customer_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
+        },
+        "resolve": "7dc85cd3-81cb-47f3-9271-7a09f04e4bdb",
+        "reject": null,
+        "flow": "67b840f3-d1c3-47cd-9205-6b65f909dad8",
+        "date_created": "2026-12-24T05:15:35.335Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
     "id": "6d030b18-9aeb-4512-9568-3e444441fd28",
     "name": "plan_change_enforcer",
     "icon": "gavel",
@@ -2655,11 +2667,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-20T22:10:23",
-    "flow_manager_run_counter": 109,
+    "flow_manager_last_run_at": "2026-12-24T04:48:57",
+    "flow_manager_run_counter": 110,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 98,
+    "flow_manager_success_counter": 99,
     "flow_manager_error_counter": 11,
     "operations": [
       {
@@ -3442,11 +3454,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T22:44:09",
-    "flow_manager_run_counter": 12148,
+    "flow_manager_last_run_at": "2026-12-24T11:22:50",
+    "flow_manager_run_counter": 12159,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 11529,
+    "flow_manager_success_counter": 11540,
     "flow_manager_error_counter": 4,
     "operations": [
       {
@@ -3746,78 +3758,6 @@
         "reject": null,
         "flow": "8fb22d38-4bee-4463-9fda-08d809c708cd",
         "date_created": "2026-08-03T00:22:01.222Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
-    "id": "924dc309-cc66-49ba-889f-f64afaec9fd4",
-    "name": "child_record_guard",
-    "icon": "shield",
-    "color": null,
-    "description": "On slot/payment/proof/photo create: delete rows the creator is not allowed to attach (deep-filter validation cannot run on create)",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.create"
-      ],
-      "collections": [
-        "book_booking_slots",
-        "book_payments",
-        "book_payment_proofs",
-        "book_court_photos"
-      ]
-    },
-    "operation": "e5c472a8-e133-4c71-967b-676a958f5bc8",
-    "date_created": "2026-12-23T15:46:27.290Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:47",
-    "flow_manager_run_counter": 3,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 3,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "1ef5f8ef-b723-4e21-a50d-a3cadb333ae1",
-        "name": "guard_sweep",
-        "key": "guard_sweep",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "WITH ctx AS (\n           SELECT ?::uuid AS id, ?::uuid AS uid, ?::boolean AS is_admin\n         ), bad AS (\n           SELECT id, uid FROM ctx WHERE uid IS NOT NULL AND NOT is_admin\n         ), d_slots AS (\n           DELETE FROM book_booking_slots s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_pay AS (\n           DELETE FROM book_payments s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_proof AS (\n           DELETE FROM book_payment_proofs s\n           USING book_bookings b, bad\n           WHERE s.id = bad.id AND b.id = s.booking\n             AND NOT (b.customer = bad.uid OR EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = b.tenant))\n           RETURNING s.id\n         ), d_photos AS (\n           DELETE FROM book_court_photos ph\n           USING book_courts c, bad\n           WHERE ph.id = bad.id AND c.id = ph.court\n             AND NOT EXISTS (\n               SELECT 1 FROM book_tenant_users tu\n               WHERE tu.user = bad.uid AND tu.tenant = c.tenant)\n           RETURNING ph.id\n         )\n         SELECT (SELECT count(*) FROM d_slots) AS slots,\n                (SELECT count(*) FROM d_pay) AS payments,\n                (SELECT count(*) FROM d_proof) AS proofs,\n                (SELECT count(*) FROM d_photos) AS photos",
-          "binding": [
-            "{{guard_ctx.itemId}}",
-            "{{guard_ctx.uid}}",
-            "{{guard_ctx.isAdmin}}"
-          ]
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "924dc309-cc66-49ba-889f-f64afaec9fd4",
-        "date_created": "2026-12-23T15:46:27.533Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "e5c472a8-e133-4c71-967b-676a958f5bc8",
-        "name": "guard_ctx",
-        "key": "guard_ctx",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const id = t.key ?? p.id ?? (p.item && p.item.id);\n          const acc = data.$accountability || {};\n          if (id == null) throw new Error('no item id in trigger');\n          return { itemId: id, uid: acc.user ?? null, isAdmin: !!acc.admin };\n        };"
-        },
-        "resolve": "1ef5f8ef-b723-4e21-a50d-a3cadb333ae1",
-        "reject": null,
-        "flow": "924dc309-cc66-49ba-889f-f64afaec9fd4",
-        "date_created": "2026-12-23T15:46:27.682Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -4241,6 +4181,202 @@
     ]
   },
   {
+    "id": "9b4ca3d1-a20f-464d-87a2-5f1273196468",
+    "name": "booking_cancelled",
+    "icon": "cancel",
+    "color": null,
+    "description": "On booking→cancelled: release held slots so the court reopens",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.update"
+      ],
+      "collections": [
+        "book_bookings"
+      ]
+    },
+    "operation": "57e3ef15-5877-47ed-879e-b8c710f15c9e",
+    "date_created": "2026-12-24T05:14:51.205Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:10",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 4,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "57e3ef15-5877-47ed-879e-b8c710f15c9e",
+        "name": "guard",
+        "key": "guard",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const id = (t.keys && t.keys[0]) ?? (p.keys && p.keys[0]) ?? p.id;\n          if (p.status !== 'cancelled' || !id) throw new Error('skip: not a cancel');\n          return { bookingId: id };\n        };"
+        },
+        "resolve": "ec210761-57bd-4db3-a1aa-2700f72093d1",
+        "reject": null,
+        "flow": "9b4ca3d1-a20f-464d-87a2-5f1273196468",
+        "date_created": "2026-12-24T05:14:52.070Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "ec210761-57bd-4db3-a1aa-2700f72093d1",
+        "name": "release_slots",
+        "key": "release_slots",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE book_booking_slots SET status='released', held_until=NULL\n         WHERE booking = ? AND status IN ('held','confirmed')",
+          "binding": [
+            "{{guard.bookingId}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "9b4ca3d1-a20f-464d-87a2-5f1273196468",
+        "date_created": "2026-12-24T05:14:51.628Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
+    "id": "9d2ad944-3c50-4e4d-ad84-dae715753c52",
+    "name": "hold_expire_sweeper",
+    "icon": "timer_off",
+    "color": null,
+    "description": "Every 5 min: release expired holds; expire stale unpaid bookings",
+    "status": "active",
+    "trigger": "schedule",
+    "accountability": "all",
+    "options": {
+      "cron": "*/5 * * * *"
+    },
+    "operation": "6946ce5f-ddcc-46fb-a1b4-97ad8b027616",
+    "date_created": "2026-12-24T05:14:53.997Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:15:00",
+    "flow_manager_run_counter": 1,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 1,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "6946ce5f-ddcc-46fb-a1b4-97ad8b027616",
+        "name": "sweep",
+        "key": "sweep",
+        "type": "likha_sql",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "sql": "WITH released AS (\n           UPDATE book_booking_slots SET status='released'\n           WHERE status='held' AND held_until IS NOT NULL AND held_until < now()\n           RETURNING booking\n         ), expired AS (\n           UPDATE book_bookings b SET status='expired', payment_status='failed'\n           FROM book_tenants t\n           WHERE b.tenant = t.id AND b.status='pending_payment'\n             AND b.date_created < now() - make_interval(\n                   mins => COALESCE(t.payment_timeout_minutes, 15) + 10)\n             -- a pending proof is the venue's move — don't expire under review\n             AND NOT EXISTS (SELECT 1 FROM book_payment_proofs pp\n                             WHERE pp.booking = b.id AND pp.status = 'pending')\n             AND NOT EXISTS (SELECT 1 FROM book_booking_slots s\n                             WHERE s.booking=b.id\n                               AND (s.status='confirmed'\n                                    OR (s.status='held'\n                                        AND (s.held_until IS NULL OR s.held_until > now()))))\n           RETURNING b.id\n         )\n         SELECT (SELECT count(*) FROM released) AS released, (SELECT count(*) FROM expired) AS expired",
+          "binding": []
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "9d2ad944-3c50-4e4d-ad84-dae715753c52",
+        "date_created": "2026-12-24T05:14:54.371Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
+    "id": "9e31a55c-5b50-41d2-bced-fe83f860d1a5",
+    "name": "slot_init",
+    "icon": "schedule",
+    "color": null,
+    "description": "On slot create: duration, hold expiry, price snapshot, sync status to parent booking",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_booking_slots"
+      ]
+    },
+    "operation": "a45ca238-4057-4e5c-be3e-09e339a4d08f",
+    "date_created": "2026-12-24T05:14:41.224Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:00",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "c4d857b7-6b9d-40a0-b656-585c9dd2d2fe",
+    "flow_manager_last_run_message": "WITH cur AS (\n           SELECT booking, court, date FROM book_booking_slots WHERE id = $1\n         ),\n         base AS (\n           SELECT s2.id, s2.court, s2.date, s2.seq,\n             EXTRACT(EPOCH FROM s2.start_time) AS st,\n             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en\n           FROM book_booking_slots s2, cur\n           WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')\n         ),\n         sib AS (\n           SELECT id, court, date, st, en,\n             LAG(en)  OVER w AS prev_en,\n             LEAD(st) OVER w AS next_st\n           FROM base\n           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)\n         ),\n         gaps AS (\n           SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s\n           JOIN LATERAL (VALUES\n             (s.prev_en, s.st),\n             (s.en, s.next_st)\n           ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL\n         ),\n         bad AS (\n           SELECT DISTINCT g.slot_id\n           FROM gaps g\n           JOIN book_courts c ON c.id = g.court\n           JOIN book_tenants t ON t.id = c.tenant\n           WHERE t.allow_non_contiguous_slots IS NOT TRUE\n             AND g.a <> g.b\n             AND EXISTS (\n               SELECT 1 FROM generate_series(\n                 FLOOR(g.a / 60),\n                 CEIL(g.b / 60) - 1,\n                 COALESCE(t.slot_minutes, 60)\n               ) AS m\n               WHERE NOT (\n                 EXISTS (SELECT 1 FROM book_booking_slots o\n                         WHERE o.court = g.court AND o.date = g.date\n                           AND o.booking <> (SELECT booking FROM cur)\n                           AND o.status IN ('held','confirmed')\n                           AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)\n                 OR EXISTS (SELECT 1 FROM book_closures cl\n                            JOIN book_courts c2 ON c2.id = g.court\n                            WHERE cl.tenant = c2.tenant\n                              AND (cl.court = g.court OR cl.court IS NULL)\n                              AND COALESCE(cl.date_start, cl.date) <= g.date\n                              AND COALESCE(cl.date_end, cl.date) >= g.date\n                              AND (cl.all_day\n                                   OR (EXTRACT(EPOCH FROM COALESCE(cl.start_time, '00:00'::time)) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                                       AND EXTRACT(EPOCH FROM COALESCE(cl.end_time, '23:59:59'::time)) > m * 60)))\n               )\n             )\n         )\n         UPDATE book_booking_slots SET status = 'cancelled'\n         WHERE id IN (SELECT slot_id FROM bad) AND status IN ('held','confirmed') - column g.court does not exist",
+    "flow_manager_success_counter": 0,
+    "flow_manager_error_counter": 4,
+    "operations": [
+      {
+        "id": "901f8e7d-0656-4ab5-98c1-72ebbcd64235",
+        "name": "init_slot",
+        "key": "init_slot",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE book_booking_slots s SET\n           duration_minutes = GREATEST(0, ROUND((EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 60))::int,\n           status = CASE\n             WHEN c.tenant <> b.tenant\n               OR COALESCE(c.status, 'active') <> 'active'\n               OR t.status IS DISTINCT FROM 'active'\n               OR (s.date + s.start_time) <\n                  (now() AT TIME ZONE COALESCE(t.timezone, 'Asia/Manila') - interval '2 hours')\n             THEN 'cancelled'\n             WHEN b.status = 'confirmed' AND s.status = 'held' THEN 'confirmed'\n             ELSE s.status END,\n           held_until = CASE WHEN s.status = 'held' AND b.status <> 'confirmed'\n                              AND c.tenant = b.tenant\n                              AND COALESCE(c.status, 'active') = 'active'\n                              AND t.status IS NOT DISTINCT FROM 'active'\n                             THEN now() + make_interval(mins => GREATEST(COALESCE(t.payment_timeout_minutes, 15), 1))\n                             ELSE s.held_until END,\n           price = COALESCE(s.price, ROUND(COALESCE((\n             SELECT (w.val->>'rate')::numeric\n             FROM jsonb_array_elements(\n               CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n             ) WITH ORDINALITY AS w(val, ord)\n             WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n             ORDER BY w.ord LIMIT 1\n           ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2))\n         FROM book_bookings b, book_courts c, book_tenants t\n         WHERE s.id = ? AND b.id = s.booking AND c.id = s.court AND t.id = c.tenant",
+          "binding": [
+            "{{normalize.itemId}}"
+          ]
+        },
+        "resolve": "c4d857b7-6b9d-40a0-b656-585c9dd2d2fe",
+        "reject": null,
+        "flow": "9e31a55c-5b50-41d2-bced-fe83f860d1a5",
+        "date_created": "2026-12-24T05:14:41.984Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "a45ca238-4057-4e5c-be3e-09e339a4d08f",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "901f8e7d-0656-4ab5-98c1-72ebbcd64235",
+        "reject": null,
+        "flow": "9e31a55c-5b50-41d2-bced-fe83f860d1a5",
+        "date_created": "2026-12-24T05:14:42.425Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "c4d857b7-6b9d-40a0-b656-585c9dd2d2fe",
+        "name": "contiguity_sweep",
+        "key": "contiguity_sweep",
+        "type": "likha_sql",
+        "position_x": 70,
+        "position_y": 10,
+        "options": {
+          "sql": "WITH cur AS (\n           SELECT booking, court, date FROM book_booking_slots WHERE id = ?\n         ),\n         base AS (\n           SELECT s2.id, s2.court, s2.date, s2.seq,\n             EXTRACT(EPOCH FROM s2.start_time) AS st,\n             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en\n           FROM book_booking_slots s2, cur\n           WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')\n         ),\n         sib AS (\n           SELECT id, court, date, st, en,\n             LAG(en)  OVER w AS prev_en,\n             LEAD(st) OVER w AS next_st\n           FROM base\n           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)\n         ),\n         gaps AS (\n           SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s\n           JOIN LATERAL (VALUES\n             (s.prev_en, s.st),\n             (s.en, s.next_st)\n           ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL\n         ),\n         bad AS (\n           SELECT DISTINCT g.slot_id\n           FROM gaps g\n           JOIN book_courts c ON c.id = g.court\n           JOIN book_tenants t ON t.id = c.tenant\n           WHERE t.allow_non_contiguous_slots IS NOT TRUE\n             AND g.a <> g.b\n             AND EXISTS (\n               SELECT 1 FROM generate_series(\n                 FLOOR(g.a / 60),\n                 CEIL(g.b / 60) - 1,\n                 COALESCE(t.slot_minutes, 60)\n               ) AS m\n               WHERE NOT (\n                 EXISTS (SELECT 1 FROM book_booking_slots o\n                         WHERE o.court = g.court AND o.date = g.date\n                           AND o.booking <> (SELECT booking FROM cur)\n                           AND o.status IN ('held','confirmed')\n                           AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)\n                 OR EXISTS (SELECT 1 FROM book_closures cl\n                            JOIN book_courts c2 ON c2.id = g.court\n                            WHERE cl.tenant = c2.tenant\n                              AND (cl.court = g.court OR cl.court IS NULL)\n                              AND COALESCE(cl.date_start, cl.date) <= g.date\n                              AND COALESCE(cl.date_end, cl.date) >= g.date\n                              AND (cl.all_day\n                                   OR (EXTRACT(EPOCH FROM COALESCE(cl.start_time, '00:00'::time)) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                                       AND EXTRACT(EPOCH FROM COALESCE(cl.end_time, '23:59:59'::time)) > m * 60)))\n               )\n             )\n         )\n         UPDATE book_booking_slots SET status = 'cancelled'\n         WHERE id IN (SELECT slot_id FROM bad) AND status IN ('held','confirmed')",
+          "binding": [
+            "{{normalize.itemId}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "9e31a55c-5b50-41d2-bced-fe83f860d1a5",
+        "date_created": "2026-12-24T05:14:41.591Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
     "id": "a0fa19af-d57a-49d4-a385-d9fc07a3af42",
     "name": "reset all rating",
     "icon": "bolt",
@@ -4599,11 +4735,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T01:30:02",
-    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_at": "2026-12-24T01:30:00",
+    "flow_manager_run_counter": 5,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 4,
+    "flow_manager_success_counter": 5,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -4832,135 +4968,69 @@
     ]
   },
   {
-    "id": "b47cd520-4dd8-43d6-8e51-bf1dcc2b8fac",
-    "name": "booking_ref",
-    "icon": "tag",
+    "id": "b699b297-8d46-4723-a9fd-5e6b81291611",
+    "name": "booking_totals",
+    "icon": "calculate",
     "color": null,
-    "description": "Assign BK-YYYY-NNNN ref on booking create",
+    "description": "On slot create/update: recompute booking subtotal + total (delete gap: slot row gone)",
     "status": "active",
     "trigger": "event",
     "accountability": "all",
     "options": {
       "type": "action",
       "scope": [
-        "items.create"
-      ],
-      "collections": [
-        "book_bookings"
-      ]
-    },
-    "operation": "14e49f71-4b67-40be-8ec1-015c9fba2d7f",
-    "date_created": "2026-12-23T15:46:03.468Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:47",
-    "flow_manager_run_counter": 1,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 1,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "14e49f71-4b67-40be-8ec1-015c9fba2d7f",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "70619a30-d220-4d8a-aae6-9eccabc121b5",
-        "reject": null,
-        "flow": "b47cd520-4dd8-43d6-8e51-bf1dcc2b8fac",
-        "date_created": "2026-12-23T15:46:03.889Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "70619a30-d220-4d8a-aae6-9eccabc121b5",
-        "name": "assign_ref",
-        "key": "assign_ref",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_bookings SET ref = 'BK-' || to_char(now(),'YYYY') || '-' || lpad(seq::text,4,'0')\n         WHERE id = ? AND (ref IS NULL OR ref = '')",
-          "binding": [
-            "{{normalize.itemId}}"
-          ]
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "b47cd520-4dd8-43d6-8e51-bf1dcc2b8fac",
-        "date_created": "2026-12-23T15:46:03.672Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
-    "id": "b965a598-8bde-485b-83b5-d0fc1f698fc2",
-    "name": "collision_check",
-    "icon": "block",
-    "color": null,
-    "description": "On slot create: cancel if overlaps an EARLIER active slot (id<n.id = first-come wins, race-safe) or hits a closure",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.create"
+        "items.create",
+        "items.update"
       ],
       "collections": [
         "book_booking_slots"
       ]
     },
-    "operation": "83e2f117-97e4-48f5-a2cb-e059cbe9baa1",
-    "date_created": "2026-12-23T15:46:06.978Z",
+    "operation": "ff2f8b25-08e4-42c1-b59e-e46e4c84f5f3",
+    "date_created": "2026-12-24T05:14:47.935Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T23:47:47",
-    "flow_manager_run_counter": 3,
+    "flow_manager_last_run_at": "2026-12-24T13:16:00",
+    "flow_manager_run_counter": 4,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 3,
+    "flow_manager_success_counter": 4,
     "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "56c41dc9-8cfd-40cb-a2fe-29c21e0e45da",
-        "name": "drop_overlap",
-        "key": "drop_overlap",
+        "id": "03663b14-32f0-406d-a797-850d0e8c5823",
+        "name": "recompute",
+        "key": "recompute",
         "type": "likha_sql",
         "position_x": 50,
         "position_y": 10,
         "options": {
-          "sql": "UPDATE book_booking_slots n SET status = 'cancelled'\n         WHERE n.id = ? AND n.status IN ('held','confirmed')\n           AND (\n             EXISTS (SELECT 1 FROM book_booking_slots s\n               WHERE s.court = n.court AND s.seq < n.seq\n                 AND s.status IN ('held','confirmed')\n                 AND s.date = n.date\n                 AND EXTRACT(EPOCH FROM s.start_time) < EXTRACT(EPOCH FROM n.end_time) + CASE WHEN n.end_time <= n.start_time THEN 86400 ELSE 0 END\n                 AND EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END > EXTRACT(EPOCH FROM n.start_time))\n             OR EXISTS (SELECT 1 FROM book_closures cl\n               JOIN book_courts c ON c.id = n.court\n               WHERE cl.tenant = c.tenant\n                 AND (cl.court = n.court OR cl.court IS NULL)\n                 AND COALESCE(cl.date_start, cl.date) <= n.date\n                 AND COALESCE(cl.date_end, cl.date) >= n.date\n                 AND (cl.all_day\n                      OR ((cl.start_time IS NULL OR cl.start_time < n.end_time)\n                          AND (cl.end_time IS NULL OR cl.end_time > n.start_time))))\n           )",
+          "sql": "UPDATE book_bookings b SET\n           subtotal = COALESCE((SELECT SUM(COALESCE(s.price,\n               ROUND(COALESCE((\n                 SELECT (w.val->>'rate')::numeric\n                 FROM jsonb_array_elements(\n                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n                 ) WITH ORDINALITY AS w(val, ord)\n                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n                 ORDER BY w.ord LIMIT 1\n               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))\n             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant\n             WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0),\n           total = COALESCE((SELECT SUM(COALESCE(s.price,\n               ROUND(COALESCE((\n                 SELECT (w.val->>'rate')::numeric\n                 FROM jsonb_array_elements(\n                   CASE WHEN jsonb_typeof(c.rate_windows::jsonb) = 'array' THEN c.rate_windows::jsonb ELSE '[]'::jsonb END\n                 ) WITH ORDINALITY AS w(val, ord)\n                 WHERE ((w.val->>'end')::time > (w.val->>'start')::time\n               AND s.start_time >= (w.val->>'start')::time AND s.start_time < (w.val->>'end')::time)\n              OR ((w.val->>'end')::time < (w.val->>'start')::time\n               AND (s.start_time >= (w.val->>'start')::time OR s.start_time < (w.val->>'end')::time))\n                 ORDER BY w.ord LIMIT 1\n               ), c.price_per_hour) * (EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END - EXTRACT(EPOCH FROM s.start_time)) / 3600, 2)))\n             FROM book_booking_slots s JOIN book_courts c ON c.id = s.court JOIN book_tenants t ON t.id = c.tenant\n             WHERE s.booking = b.id AND s.status IN ('held','confirmed')), 0)\n             + COALESCE(b.platform_fee, 0)\n         WHERE b.id = (SELECT booking FROM book_booking_slots WHERE id = ?)",
           "binding": [
-            "{{normalize.itemId}}"
+            "{{normalize_slot.itemId}}"
           ]
         },
         "resolve": null,
         "reject": null,
-        "flow": "b965a598-8bde-485b-83b5-d0fc1f698fc2",
-        "date_created": "2026-12-23T15:46:07.178Z",
+        "flow": "b699b297-8d46-4723-a9fd-5e6b81291611",
+        "date_created": "2026-12-24T05:14:48.347Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "83e2f117-97e4-48f5-a2cb-e059cbe9baa1",
+        "id": "ff2f8b25-08e4-42c1-b59e-e46e4c84f5f3",
         "name": "normalize",
-        "key": "normalize",
+        "key": "normalize_slot",
         "type": "exec",
         "position_x": 30,
         "position_y": 10,
         "options": {
           "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
         },
-        "resolve": "56c41dc9-8cfd-40cb-a2fe-29c21e0e45da",
+        "resolve": "03663b14-32f0-406d-a797-850d0e8c5823",
         "reject": null,
-        "flow": "b965a598-8bde-485b-83b5-d0fc1f698fc2",
-        "date_created": "2026-12-23T15:46:07.363Z",
+        "flow": "b699b297-8d46-4723-a9fd-5e6b81291611",
+        "date_created": "2026-12-24T05:14:48.695Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -5472,6 +5542,177 @@
     ]
   },
   {
+    "id": "c3c95506-5086-4870-b9e0-a85691101211",
+    "name": "proof_auto_confirm",
+    "icon": "bolt",
+    "color": null,
+    "description": "Tenant auto_confirm_payments ON → booking confirms on proof upload",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_payment_proofs"
+      ]
+    },
+    "operation": "4e330411-73c9-4d29-b0e1-af22e3d4761e",
+    "date_created": "2026-12-24T05:15:27.333Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": null,
+    "flow_manager_run_counter": 0,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 0,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "1c38fe8b-daf7-4bee-a47e-72317d873f79",
+        "name": "guard_confirmed",
+        "key": "guard_confirmed",
+        "type": "exec",
+        "position_x": 90,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const id = data.read_booking && data.read_booking.booking;\n    if (!id) throw new Error('skip: no booking');\n    return { bookingId: id };\n  };"
+        },
+        "resolve": "d6286eb9-0c2b-497e-ad2a-55948956609f",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:28.912Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "4e330411-73c9-4d29-b0e1-af22e3d4761e",
+        "name": "normalize",
+        "key": "normalize",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "ec23b3dd-7942-4910-bbdc-b8d72416925c",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:30.031Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "5374f5bf-8570-4cf4-b5fd-34703e37568a",
+        "name": "read_booking",
+        "key": "read_booking",
+        "type": "item-read",
+        "position_x": 70,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_payment_proofs",
+          "key": [
+            "{{normalize.itemId}}"
+          ],
+          "fields": [
+            "booking"
+          ]
+        },
+        "resolve": "1c38fe8b-daf7-4bee-a47e-72317d873f79",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:29.267Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "5e2010c7-bd6e-4d26-b041-4206f302d681",
+        "name": "touch_booking",
+        "key": "touch_booking",
+        "type": "item-update",
+        "position_x": 150,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": true,
+          "collection": "book_bookings",
+          "key": [
+            "{{require_confirmed.bookingId}}"
+          ],
+          "payload": {
+            "status": "confirmed"
+          }
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:27.772Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "b59973e5-86df-4ab0-9c01-9fa67e0693d3",
+        "name": "require_confirmed",
+        "key": "require_confirmed",
+        "type": "exec",
+        "position_x": 130,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const s = data.read_status && data.read_status.status;\n    if (s !== 'confirmed') throw new Error('skip: booking not confirmed (' + s + ')');\n    return { bookingId: data.guard_confirmed.bookingId };\n  };"
+        },
+        "resolve": "5e2010c7-bd6e-4d26-b041-4206f302d681",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:28.183Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "d6286eb9-0c2b-497e-ad2a-55948956609f",
+        "name": "read_status",
+        "key": "read_status",
+        "type": "item-read",
+        "position_x": 110,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_bookings",
+          "key": [
+            "{{guard_confirmed.bookingId}}"
+          ],
+          "fields": [
+            "status"
+          ]
+        },
+        "resolve": "b59973e5-86df-4ab0-9c01-9fa67e0693d3",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:28.537Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "ec23b3dd-7942-4910-bbdc-b8d72416925c",
+        "name": "auto_confirm",
+        "key": "auto_confirm",
+        "type": "likha_sql",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "sql": "WITH p AS (\n           SELECT pr.id AS proof_id, pr.booking AS booking_id\n           FROM book_payment_proofs pr\n           JOIN book_bookings b ON b.id = pr.booking\n           JOIN book_tenants t ON t.id = b.tenant\n           WHERE pr.id = ? AND t.auto_confirm_payments = true AND b.status = 'pending_payment'\n         ),\n         upd_book AS (\n           UPDATE book_bookings b SET status='confirmed', payment_status='pending_verification'\n           FROM p WHERE b.id = p.booking_id RETURNING b.id\n         )\n         UPDATE book_booking_slots s SET status='confirmed'\n         FROM upd_book ub WHERE s.booking = ub.id AND s.status IN ('held','released')",
+          "binding": [
+            "{{normalize.itemId}}"
+          ]
+        },
+        "resolve": "5374f5bf-8570-4cf4-b5fd-34703e37568a",
+        "reject": null,
+        "flow": "c3c95506-5086-4870-b9e0-a85691101211",
+        "date_created": "2026-12-24T05:15:29.610Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
     "id": "c3c98972-c482-4d4e-bd5b-66430f1d88b9",
     "name": "Match",
     "icon": "bolt",
@@ -5497,7 +5738,7 @@
     "operations": []
   },
   {
-    "id": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
+    "id": "c5f37de0-df4d-40de-abcd-4187506e4882",
     "name": "proof_approved",
     "icon": "check_circle",
     "color": null,
@@ -5514,8 +5755,8 @@
         "book_payment_proofs"
       ]
     },
-    "operation": "b2735c2e-fb3c-40e6-8318-2cc1b6795333",
-    "date_created": "2026-12-23T15:46:17.026Z",
+    "operation": "5d771d73-c830-41eb-af85-769c4d8685cb",
+    "date_created": "2026-12-24T05:15:09.967Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
@@ -5527,7 +5768,138 @@
     "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "13c46196-c8b6-4d01-a185-0bae3d71c1b1",
+        "id": "1dedd803-5d8a-46cc-82a3-d51d3ccc4a42",
+        "name": "require_confirmed",
+        "key": "require_confirmed",
+        "type": "exec",
+        "position_x": 150,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const s = data.read_status && data.read_status.status;\n    if (s !== 'confirmed') throw new Error('skip: booking not confirmed (' + s + ')');\n    return { bookingId: data.guard_confirmed.bookingId };\n  };"
+        },
+        "resolve": "cf512e89-558c-4632-ab86-f5c2338807d7",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:10.751Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "38d733bc-5a4f-4d75-a3c0-a102e140f0bb",
+        "name": "read_status",
+        "key": "read_status",
+        "type": "item-read",
+        "position_x": 130,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_bookings",
+          "key": [
+            "{{guard_confirmed.bookingId}}"
+          ],
+          "fields": [
+            "status"
+          ]
+        },
+        "resolve": "1dedd803-5d8a-46cc-82a3-d51d3ccc4a42",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:11.140Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "45d72b0c-1eac-4ad1-bb43-d573b56fc2fe",
+        "name": "normalize",
+        "key": "normalize_proof",
+        "type": "exec",
+        "position_x": 50,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+        },
+        "resolve": "75cb06e8-370f-4d78-8f61-d7cf2ca09dca",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:12.832Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "5d771d73-c830-41eb-af85-769c4d8685cb",
+        "name": "guard",
+        "key": "guard",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id ?? (p.item && p.item.id);\n          if (p.status !== 'approved' || !id) throw new Error('skip: not an approval');\n          return { proofId: id };\n        };"
+        },
+        "resolve": "45d72b0c-1eac-4ad1-bb43-d573b56fc2fe",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:13.183Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "75cb06e8-370f-4d78-8f61-d7cf2ca09dca",
+        "name": "apply_approval",
+        "key": "apply_approval",
+        "type": "likha_sql",
+        "position_x": 70,
+        "position_y": 10,
+        "options": {
+          "sql": "WITH p AS (SELECT * FROM book_payment_proofs WHERE id = ? AND status = 'approved'),\n         upd_book AS (\n           UPDATE book_bookings b SET payment_status='paid', status='confirmed'\n           FROM p WHERE b.id = p.booking AND b.status IN ('pending_payment','confirmed')\n           RETURNING b.id\n         ),\n         upd_pay AS (\n           UPDATE book_payments pay SET status='paid', paid_at=COALESCE(pay.paid_at, now())\n           FROM p JOIN upd_book ub ON ub.id = p.booking\n           WHERE pay.id = p.payment RETURNING pay.id\n         )\n         UPDATE book_booking_slots s SET status='confirmed'\n         FROM upd_book ub WHERE s.booking = ub.id AND s.status IN ('held','released')",
+          "binding": [
+            "{{normalize_proof.itemId}}"
+          ]
+        },
+        "resolve": "af8ac952-9c30-423f-96c5-a4944a7e1ee9",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:12.243Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "af8ac952-9c30-423f-96c5-a4944a7e1ee9",
+        "name": "read_booking",
+        "key": "read_booking",
+        "type": "item-read",
+        "position_x": 90,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_payment_proofs",
+          "key": [
+            "{{normalize_proof.itemId}}"
+          ],
+          "fields": [
+            "booking"
+          ]
+        },
+        "resolve": "bfeb0b08-cf7f-4fdc-99ae-4918b789ad0d",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:11.849Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "bfeb0b08-cf7f-4fdc-99ae-4918b789ad0d",
+        "name": "guard_confirmed",
+        "key": "guard_confirmed",
+        "type": "exec",
+        "position_x": 110,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const id = data.read_booking && data.read_booking.booking;\n    if (!id) throw new Error('skip: no booking');\n    return { bookingId: id };\n  };"
+        },
+        "resolve": "38d733bc-5a4f-4d75-a3c0-a102e140f0bb",
+        "reject": null,
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:11.494Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "cf512e89-558c-4632-ab86-f5c2338807d7",
         "name": "touch_booking",
         "key": "touch_booking",
         "type": "item-update",
@@ -5546,139 +5918,75 @@
         },
         "resolve": null,
         "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:17.204Z",
+        "flow": "c5f37de0-df4d-40de-abcd-4187506e4882",
+        "date_created": "2026-12-24T05:15:10.367Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
+      }
+    ]
+  },
+  {
+    "id": "c80ec0c4-a835-4b7c-bcf9-af713359495a",
+    "name": "collision_check",
+    "icon": "block",
+    "color": null,
+    "description": "On slot create: cancel if overlaps an EARLIER active slot (id<n.id = first-come wins, race-safe) or hits a closure",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_booking_slots"
+      ]
+    },
+    "operation": "3e522658-46c2-41c8-8b9b-315f34199ca6",
+    "date_created": "2026-12-24T05:14:44.810Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-24T13:16:00",
+    "flow_manager_run_counter": 4,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 4,
+    "flow_manager_error_counter": 0,
+    "operations": [
       {
-        "id": "3d722cf9-fb38-466d-a527-5e230f282d46",
-        "name": "require_confirmed",
-        "key": "require_confirmed",
-        "type": "exec",
-        "position_x": 150,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const s = data.read_status && data.read_status.status;\n    if (s !== 'confirmed') throw new Error('skip: booking not confirmed (' + s + ')');\n    return { bookingId: data.guard_confirmed.bookingId };\n  };"
-        },
-        "resolve": "13c46196-c8b6-4d01-a185-0bae3d71c1b1",
-        "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:17.363Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "569a73ba-a75e-45de-8b31-4c4943b138b6",
-        "name": "apply_approval",
-        "key": "apply_approval",
-        "type": "likha_sql",
-        "position_x": 70,
-        "position_y": 10,
-        "options": {
-          "sql": "WITH p AS (SELECT * FROM book_payment_proofs WHERE id = ? AND status = 'approved'),\n         upd_book AS (\n           UPDATE book_bookings b SET payment_status='paid', status='confirmed'\n           FROM p WHERE b.id = p.booking AND b.status IN ('pending_payment','confirmed')\n           RETURNING b.id\n         ),\n         upd_pay AS (\n           UPDATE book_payments pay SET status='paid', paid_at=COALESCE(pay.paid_at, now())\n           FROM p JOIN upd_book ub ON ub.id = p.booking\n           WHERE pay.id = p.payment RETURNING pay.id\n         )\n         UPDATE book_booking_slots s SET status='confirmed'\n         FROM upd_book ub WHERE s.booking = ub.id AND s.status IN ('held','released')",
-          "binding": [
-            "{{normalize_proof.itemId}}"
-          ]
-        },
-        "resolve": "87e36bbe-087a-48fe-a761-7464297247a3",
-        "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:18.004Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "87e36bbe-087a-48fe-a761-7464297247a3",
-        "name": "read_booking",
-        "key": "read_booking",
-        "type": "item-read",
-        "position_x": 90,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_payment_proofs",
-          "key": [
-            "{{normalize_proof.itemId}}"
-          ],
-          "fields": [
-            "booking"
-          ]
-        },
-        "resolve": "db68c0d6-abf4-4e9b-a83a-6b4b84f315f7",
-        "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:17.835Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "98222e1b-b2a3-4e5d-8e4e-ceee647e0b43",
-        "name": "read_status",
-        "key": "read_status",
-        "type": "item-read",
-        "position_x": 130,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_bookings",
-          "key": [
-            "{{guard_confirmed.bookingId}}"
-          ],
-          "fields": [
-            "status"
-          ]
-        },
-        "resolve": "3d722cf9-fb38-466d-a527-5e230f282d46",
-        "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:17.520Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "9c5fa708-fcc3-46b9-bbe0-bacc5e3ed5d7",
+        "id": "3e522658-46c2-41c8-8b9b-315f34199ca6",
         "name": "normalize",
-        "key": "normalize_proof",
-        "type": "exec",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "569a73ba-a75e-45de-8b31-4c4943b138b6",
-        "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:18.174Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "b2735c2e-fb3c-40e6-8318-2cc1b6795333",
-        "name": "guard",
-        "key": "guard",
+        "key": "normalize",
         "type": "exec",
         "position_x": 30,
         "position_y": 10,
         "options": {
-          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id ?? (p.item && p.item.id);\n          if (p.status !== 'approved' || !id) throw new Error('skip: not an approval');\n          return { proofId: id };\n        };"
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
         },
-        "resolve": "9c5fa708-fcc3-46b9-bbe0-bacc5e3ed5d7",
+        "resolve": "fbad779d-035d-4aa8-9a43-17c19d692d14",
         "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:18.337Z",
+        "flow": "c80ec0c4-a835-4b7c-bcf9-af713359495a",
+        "date_created": "2026-12-24T05:14:45.606Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "db68c0d6-abf4-4e9b-a83a-6b4b84f315f7",
-        "name": "guard_confirmed",
-        "key": "guard_confirmed",
-        "type": "exec",
-        "position_x": 110,
+        "id": "fbad779d-035d-4aa8-9a43-17c19d692d14",
+        "name": "drop_overlap",
+        "key": "drop_overlap",
+        "type": "likha_sql",
+        "position_x": 50,
         "position_y": 10,
         "options": {
-          "code": "module.exports = async function(data) {\n    const id = data.read_booking && data.read_booking.booking;\n    if (!id) throw new Error('skip: no booking');\n    return { bookingId: id };\n  };"
+          "sql": "UPDATE book_booking_slots n SET status = 'cancelled'\n         WHERE n.id = ? AND n.status IN ('held','confirmed')\n           AND (\n             EXISTS (SELECT 1 FROM book_booking_slots s\n               WHERE s.court = n.court AND s.seq < n.seq\n                 AND s.status IN ('held','confirmed')\n                 AND s.date = n.date\n                 AND EXTRACT(EPOCH FROM s.start_time) < EXTRACT(EPOCH FROM n.end_time) + CASE WHEN n.end_time <= n.start_time THEN 86400 ELSE 0 END\n                 AND EXTRACT(EPOCH FROM s.end_time) + CASE WHEN s.end_time <= s.start_time THEN 86400 ELSE 0 END > EXTRACT(EPOCH FROM n.start_time))\n             OR EXISTS (SELECT 1 FROM book_closures cl\n               JOIN book_courts c ON c.id = n.court\n               WHERE cl.tenant = c.tenant\n                 AND (cl.court = n.court OR cl.court IS NULL)\n                 AND COALESCE(cl.date_start, cl.date) <= n.date\n                 AND COALESCE(cl.date_end, cl.date) >= n.date\n                 AND (cl.all_day\n                      OR ((cl.start_time IS NULL OR cl.start_time < n.end_time)\n                          AND (cl.end_time IS NULL OR cl.end_time > n.start_time))))\n           )",
+          "binding": [
+            "{{normalize.itemId}}"
+          ]
         },
-        "resolve": "98222e1b-b2a3-4e5d-8e4e-ceee647e0b43",
+        "resolve": null,
         "reject": null,
-        "flow": "c9ed1ae6-b250-41fc-99ba-0040b336bfdc",
-        "date_created": "2026-12-23T15:46:17.670Z",
+        "flow": "c80ec0c4-a835-4b7c-bcf9-af713359495a",
+        "date_created": "2026-12-24T05:14:45.201Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -5706,11 +6014,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T20:48:21",
-    "flow_manager_run_counter": 850,
+    "flow_manager_last_run_at": "2026-12-24T04:48:00",
+    "flow_manager_run_counter": 851,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 848,
+    "flow_manager_success_counter": 849,
     "flow_manager_error_counter": 1,
     "operations": [
       {
@@ -5810,12 +6118,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T20:49:50",
-    "flow_manager_run_counter": 3466,
+    "flow_manager_last_run_at": "2026-12-24T11:22:50",
+    "flow_manager_run_counter": 3467,
     "flow_manager_last_run_operation": "7eb41fe4-a924-4512-8d74-a93d597d7a6e",
     "flow_manager_last_run_message": "skip: flags unchanged",
     "flow_manager_success_counter": 14,
-    "flow_manager_error_counter": 3448,
+    "flow_manager_error_counter": 3449,
     "operations": [
       {
         "id": "04e58847-d03f-4068-b790-49f5f46de1ee",
@@ -5908,7 +6216,7 @@
     ]
   },
   {
-    "id": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
+    "id": "d92c3db5-52ba-4faf-a775-438a793781aa",
     "name": "proof_rejected",
     "icon": "cancel",
     "color": null,
@@ -5925,8 +6233,8 @@
         "book_payment_proofs"
       ]
     },
-    "operation": "dd1a9abe-0c67-4efb-9906-c1239dbdcfa0",
-    "date_created": "2026-12-23T15:46:20.253Z",
+    "operation": "9aee3348-46b7-473f-9f6d-770d207d6feb",
+    "date_created": "2026-12-24T05:15:19.212Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
@@ -5938,23 +6246,106 @@
     "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "03539a37-094a-477b-b65c-a7f95b94a1f8",
-        "name": "normalize",
-        "key": "normalize_proof",
-        "type": "exec",
-        "position_x": 50,
+        "id": "055a68c1-895b-4f50-8692-496abd92aadf",
+        "name": "reset_payment",
+        "key": "reset_payment",
+        "type": "likha_sql",
+        "position_x": 70,
         "position_y": 10,
         "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
+          "sql": "UPDATE book_bookings b SET payment_status='unpaid'\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND b.id = p.booking\n           AND b.payment_status = 'pending_verification'",
+          "binding": [
+            "{{normalize_proof.itemId}}"
+          ]
         },
-        "resolve": "d0dc0403-0496-460a-9d67-6e6d4c6c5ce3",
+        "resolve": "212b3615-076d-4022-912d-796f0b9d4970",
         "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:21.392Z",
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:21.752Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "319503f1-4c08-4014-9e0a-beb61c57f9c9",
+        "id": "212b3615-076d-4022-912d-796f0b9d4970",
+        "name": "read_booking",
+        "key": "read_booking",
+        "type": "item-read",
+        "position_x": 90,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_payment_proofs",
+          "key": [
+            "{{normalize_proof.itemId}}"
+          ],
+          "fields": [
+            "booking"
+          ]
+        },
+        "resolve": "a24f4498-bc8d-45e9-9f67-c56686833331",
+        "reject": null,
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:21.207Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "596ce502-55c9-4985-9e11-4161b89a1744",
+        "name": "guard_email",
+        "key": "guard_email",
+        "type": "exec",
+        "position_x": 150,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n    const email = data.read_detail && data.read_detail.customer_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
+        },
+        "resolve": "c0538b0c-0be2-402e-ae66-af532c9a8e08",
+        "reject": null,
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:20.082Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "91a3cc9a-725f-49b9-a397-7746dbd1f0c7",
+        "name": "read_proof",
+        "key": "read_proof",
+        "type": "item-read",
+        "position_x": 130,
+        "position_y": 10,
+        "options": {
+          "permissions": "$full",
+          "emitEvents": false,
+          "collection": "book_payment_proofs",
+          "key": [
+            "{{normalize_proof.itemId}}"
+          ],
+          "fields": [
+            "rejection_reason"
+          ]
+        },
+        "resolve": "596ce502-55c9-4985-9e11-4161b89a1744",
+        "reject": null,
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:20.453Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "9aee3348-46b7-473f-9f6d-770d207d6feb",
+        "name": "guard",
+        "key": "guard",
+        "type": "exec",
+        "position_x": 30,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id ?? (p.item && p.item.id);\n          if (p.status !== 'rejected' || !id) throw new Error('skip: not a rejection');\n          return { proofId: id };\n        };"
+        },
+        "resolve": "f5065053-e322-4127-84a3-f853dd46354a",
+        "reject": null,
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:22.586Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "a24f4498-bc8d-45e9-9f67-c56686833331",
         "name": "read_detail",
         "key": "read_detail",
         "type": "item-read",
@@ -5973,38 +6364,14 @@
             "customer_name"
           ]
         },
-        "resolve": "f7a72377-04ad-4931-83b4-db21e2ff90ae",
+        "resolve": "91a3cc9a-725f-49b9-a397-7746dbd1f0c7",
         "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:20.896Z",
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:20.813Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "abd76d57-b11f-4cdd-9138-18b219031e42",
-        "name": "read_booking",
-        "key": "read_booking",
-        "type": "item-read",
-        "position_x": 90,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_payment_proofs",
-          "key": [
-            "{{normalize_proof.itemId}}"
-          ],
-          "fields": [
-            "booking"
-          ]
-        },
-        "resolve": "319503f1-4c08-4014-9e0a-beb61c57f9c9",
-        "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:21.073Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "af400fac-7195-4b1c-a4ed-0b04b8cb810b",
+        "id": "c0538b0c-0be2-402e-ae66-af532c9a8e08",
         "name": "notify_customer",
         "key": "notify_customer",
         "type": "mail",
@@ -6020,83 +6387,24 @@
         },
         "resolve": null,
         "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:20.429Z",
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:19.633Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
-        "id": "d0dc0403-0496-460a-9d67-6e6d4c6c5ce3",
-        "name": "reset_payment",
-        "key": "reset_payment",
-        "type": "likha_sql",
-        "position_x": 70,
-        "position_y": 10,
-        "options": {
-          "sql": "UPDATE book_bookings b SET payment_status='unpaid'\n         FROM book_payment_proofs p\n         WHERE p.id = ? AND b.id = p.booking\n           AND b.payment_status = 'pending_verification'",
-          "binding": [
-            "{{normalize_proof.itemId}}"
-          ]
-        },
-        "resolve": "abd76d57-b11f-4cdd-9138-18b219031e42",
-        "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:21.233Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "d6a2b4df-8b1c-4f5f-a24b-db4c1836bcaf",
-        "name": "guard_email",
-        "key": "guard_email",
+        "id": "f5065053-e322-4127-84a3-f853dd46354a",
+        "name": "normalize",
+        "key": "normalize_proof",
         "type": "exec",
-        "position_x": 150,
+        "position_x": 50,
         "position_y": 10,
         "options": {
-          "code": "module.exports = async function(data) {\n    const email = data.read_detail && data.read_detail.customer_email;\n    if (!email) throw new Error('skip: no recipient email');\n    return {};\n  };"
+          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
         },
-        "resolve": "af400fac-7195-4b1c-a4ed-0b04b8cb810b",
+        "resolve": "055a68c1-895b-4f50-8692-496abd92aadf",
         "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:20.588Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "dd1a9abe-0c67-4efb-9906-c1239dbdcfa0",
-        "name": "guard",
-        "key": "guard",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n          const t = data.$trigger || {};\n          const p = t.payload || {};\n          const keys = p.keys || t.keys || [];\n          const id = keys[0] ?? p.id ?? (p.item && p.item.id);\n          if (p.status !== 'rejected' || !id) throw new Error('skip: not a rejection');\n          return { proofId: id };\n        };"
-        },
-        "resolve": "03539a37-094a-477b-b65c-a7f95b94a1f8",
-        "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:21.554Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "f7a72377-04ad-4931-83b4-db21e2ff90ae",
-        "name": "read_proof",
-        "key": "read_proof",
-        "type": "item-read",
-        "position_x": 130,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_payment_proofs",
-          "key": [
-            "{{normalize_proof.itemId}}"
-          ],
-          "fields": [
-            "rejection_reason"
-          ]
-        },
-        "resolve": "d6a2b4df-8b1c-4f5f-a24b-db4c1836bcaf",
-        "reject": null,
-        "flow": "d801120b-315c-4ae5-91cd-73c4ef6b49c1",
-        "date_created": "2026-12-23T15:46:20.740Z",
+        "flow": "d92c3db5-52ba-4faf-a775-438a793781aa",
+        "date_created": "2026-12-24T05:15:22.114Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]
@@ -6543,11 +6851,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-23T20:49:50",
-    "flow_manager_run_counter": 53827,
+    "flow_manager_last_run_at": "2026-12-24T11:22:55",
+    "flow_manager_run_counter": 53828,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 52503,
+    "flow_manager_success_counter": 52504,
     "flow_manager_error_counter": 856,
     "operations": [
       {
@@ -7122,7 +7430,7 @@
     ]
   },
   {
-    "id": "fa924fab-eed1-47e2-a53c-0de64b658754",
+    "id": "faba09aa-5830-46d8-a738-8ae7e4130775",
     "name": "no_show_sweeper",
     "icon": "person_off",
     "color": null,
@@ -7133,8 +7441,8 @@
     "options": {
       "cron": "0 15 * * *"
     },
-    "operation": "181d062c-b359-437d-b959-4a49dc5c53d2",
-    "date_created": "2026-12-23T15:46:11.736Z",
+    "operation": "396f85c1-ce22-474f-b3c7-0014be8ec169",
+    "date_created": "2026-12-24T05:14:56.263Z",
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
@@ -7146,7 +7454,7 @@
     "flow_manager_error_counter": 0,
     "operations": [
       {
-        "id": "181d062c-b359-437d-b959-4a49dc5c53d2",
+        "id": "396f85c1-ce22-474f-b3c7-0014be8ec169",
         "name": "sweep",
         "key": "sweep",
         "type": "likha_sql",
@@ -7158,179 +7466,8 @@
         },
         "resolve": null,
         "reject": null,
-        "flow": "fa924fab-eed1-47e2-a53c-0de64b658754",
-        "date_created": "2026-12-23T15:46:11.916Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      }
-    ]
-  },
-  {
-    "id": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-    "name": "proof_auto_confirm",
-    "icon": "bolt",
-    "color": null,
-    "description": "Tenant auto_confirm_payments ON → booking confirms on proof upload",
-    "status": "active",
-    "trigger": "event",
-    "accountability": "all",
-    "options": {
-      "type": "action",
-      "scope": [
-        "items.create"
-      ],
-      "collections": [
-        "book_payment_proofs"
-      ]
-    },
-    "operation": "4cb6fc71-a29c-4e9e-8e78-02ba59717951",
-    "date_created": "2026-12-23T15:46:23.229Z",
-    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
-    "flow_manager_category": null,
-    "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
-    "operations": [
-      {
-        "id": "060407c6-8fc6-4911-9a61-0a4a24d57165",
-        "name": "read_status",
-        "key": "read_status",
-        "type": "item-read",
-        "position_x": 110,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_bookings",
-          "key": [
-            "{{guard_confirmed.bookingId}}"
-          ],
-          "fields": [
-            "status"
-          ]
-        },
-        "resolve": "4d2afb0f-e8f7-418f-82ca-450fb84c0b38",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:23.706Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "0e7321b0-337e-4874-9b30-0ec4f8cdaf0d",
-        "name": "auto_confirm",
-        "key": "auto_confirm",
-        "type": "likha_sql",
-        "position_x": 50,
-        "position_y": 10,
-        "options": {
-          "sql": "WITH p AS (\n           SELECT pr.id AS proof_id, pr.booking AS booking_id\n           FROM book_payment_proofs pr\n           JOIN book_bookings b ON b.id = pr.booking\n           JOIN book_tenants t ON t.id = b.tenant\n           WHERE pr.id = ? AND t.auto_confirm_payments = true AND b.status = 'pending_payment'\n         ),\n         upd_book AS (\n           UPDATE book_bookings b SET status='confirmed', payment_status='pending_verification'\n           FROM p WHERE b.id = p.booking_id RETURNING b.id\n         )\n         UPDATE book_booking_slots s SET status='confirmed'\n         FROM upd_book ub WHERE s.booking = ub.id AND s.status IN ('held','released')",
-          "binding": [
-            "{{normalize.itemId}}"
-          ]
-        },
-        "resolve": "d50d224f-1e4d-46cc-b53e-2a8c6f7dbeaa",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:24.222Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "1d46cd0b-a065-46ba-973d-887c40ee003f",
-        "name": "guard_confirmed",
-        "key": "guard_confirmed",
-        "type": "exec",
-        "position_x": 90,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const id = data.read_booking && data.read_booking.booking;\n    if (!id) throw new Error('skip: no booking');\n    return { bookingId: id };\n  };"
-        },
-        "resolve": "060407c6-8fc6-4911-9a61-0a4a24d57165",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:23.892Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "4cb6fc71-a29c-4e9e-8e78-02ba59717951",
-        "name": "normalize",
-        "key": "normalize",
-        "type": "exec",
-        "position_x": 30,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const t = data.$trigger || {};\n    const p = t.payload || {};\n    const id = t.key\n      ?? (Array.isArray(t.keys) ? t.keys[0] : null)\n      ?? (p.keys && p.keys[0])\n      ?? p.id\n      ?? (p.item && p.item.id)\n      ?? (Array.isArray(p) ? p[0] && p[0].id : null);\n    if (id == null) throw new Error('no item id in trigger: ' + JSON.stringify(t).slice(0,300));\n    return { itemId: id };\n  };"
-        },
-        "resolve": "0e7321b0-337e-4874-9b30-0ec4f8cdaf0d",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:24.397Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "4d2afb0f-e8f7-418f-82ca-450fb84c0b38",
-        "name": "require_confirmed",
-        "key": "require_confirmed",
-        "type": "exec",
-        "position_x": 130,
-        "position_y": 10,
-        "options": {
-          "code": "module.exports = async function(data) {\n    const s = data.read_status && data.read_status.status;\n    if (s !== 'confirmed') throw new Error('skip: booking not confirmed (' + s + ')');\n    return { bookingId: data.guard_confirmed.bookingId };\n  };"
-        },
-        "resolve": "f11056d9-199d-47d3-80f2-bc9cdc8f41c5",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:23.537Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "d50d224f-1e4d-46cc-b53e-2a8c6f7dbeaa",
-        "name": "read_booking",
-        "key": "read_booking",
-        "type": "item-read",
-        "position_x": 70,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": false,
-          "collection": "book_payment_proofs",
-          "key": [
-            "{{normalize.itemId}}"
-          ],
-          "fields": [
-            "booking"
-          ]
-        },
-        "resolve": "1d46cd0b-a065-46ba-973d-887c40ee003f",
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:24.057Z",
-        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
-      },
-      {
-        "id": "f11056d9-199d-47d3-80f2-bc9cdc8f41c5",
-        "name": "touch_booking",
-        "key": "touch_booking",
-        "type": "item-update",
-        "position_x": 150,
-        "position_y": 10,
-        "options": {
-          "permissions": "$full",
-          "emitEvents": true,
-          "collection": "book_bookings",
-          "key": [
-            "{{require_confirmed.bookingId}}"
-          ],
-          "payload": {
-            "status": "confirmed"
-          }
-        },
-        "resolve": null,
-        "reject": null,
-        "flow": "fddc65cc-f973-45b6-9a51-fbc7364aa4dd",
-        "date_created": "2026-12-23T15:46:23.386Z",
+        "flow": "faba09aa-5830-46d8-a738-8ae7e4130775",
+        "date_created": "2026-12-24T05:14:56.750Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       }
     ]

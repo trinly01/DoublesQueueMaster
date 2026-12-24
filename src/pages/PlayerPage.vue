@@ -1638,6 +1638,15 @@
               class="q-mb-sm"
               :rules="[(val) => !!val?.trim() || 'First name is required']"
             />
+            <q-input
+              v-model="editPhone"
+              filled
+              label="Mobile Number"
+              dense
+              class="q-mb-xs"
+              type="tel"
+              hint="Walk-in bookings at venues link to your account automatically when the number matches — no need to re-book through the app"
+            />
             <!-- DUPR Connection Section -->
             <div class="q-mb-sm">
               <div class="text-subtitle2 text-grey-8 q-mb-xs">DUPR Account</div>
@@ -1784,6 +1793,7 @@ import { likhaClient } from 'src/services/likhaClient';
 import PlayerFeedbackButton from 'src/components/PlayerFeedbackButton.vue';
 import {
   readItems,
+  readMe,
   uploadFiles,
   updateUser,
   updateMe,
@@ -1964,6 +1974,7 @@ const avatarInput = ref<HTMLInputElement | null>(null);
 
 const showEditProfileDialog = ref(false);
 const editFirstName = ref(firstName.value);
+const editPhone = ref('');
 const currentPassword = ref('');
 const newPassword = ref('');
 const confirmNewPassword = ref('');
@@ -1971,6 +1982,16 @@ const editProfileLoading = ref(false);
 
 watch(firstName, (newVal) => {
   editFirstName.value = newVal;
+});
+
+watch(showEditProfileDialog, async (open) => {
+  if (!open) return;
+  try {
+    const me = (await likhaClient.request(readMe({ fields: ['phone'] }))) as { phone?: string | null };
+    editPhone.value = me?.phone || '';
+  } catch {
+    editPhone.value = '';
+  }
 });
 
 const isEditProfileDisabled = computed(() => {
@@ -3000,10 +3021,11 @@ const editProfile = async () => {
       });
     }
 
-    // 2. Update first name (DUPR connection handled separately)
+    // 2. Update first name + phone (DUPR connection handled separately)
     await likhaClient.request(
       updateUser(currentUserId.value, {
         first_name: editFirstName.value.trim(),
+        phone: editPhone.value.trim() || null,
       } as Record<string, unknown>),
     );
     PlayerProfile.state.firstName = editFirstName.value.trim();
