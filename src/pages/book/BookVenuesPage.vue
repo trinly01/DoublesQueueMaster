@@ -16,7 +16,7 @@
         />
         <q-btn
           outline rounded dense no-caps color="accent" icon="storefront"
-          label="Venue staff" aria-label="Venue staff login" size="sm" :to="'/manage/today'"
+          label="For venues" aria-label="Venue console" size="sm" :to="'/manage/today'"
         />
       </div>
 
@@ -85,6 +85,23 @@
                 @click.stop="$router.push(`/book/v/${v.slug}`)"
               />
             </div>
+          </q-card-section>
+        </q-card>
+
+        <q-card
+          v-if="!loading && !search.trim()"
+          class="book-card owner-cta q-mb-md cursor-pointer"
+          @click="$router.push('/book/register')"
+        >
+          <q-card-section class="row items-center q-col-gutter-sm q-pa-md">
+            <q-icon name="add_business" size="30px" color="accent" />
+            <div class="col">
+              <div class="text-subtitle2 text-weight-bold">Own courts? List your venue</div>
+              <div class="text-caption text-grey-7">
+                Free for 1 month — online bookings + walk-in console, ready in a minute
+              </div>
+            </div>
+            <q-icon name="chevron_right" size="22px" color="grey-5" />
           </q-card-section>
         </q-card>
       </div>

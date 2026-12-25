@@ -164,6 +164,234 @@
     ]
   },
   {
+    "id": "099ac423-29af-46e8-a261-ad3e9aee9672",
+    "name": "venue_selfserve_provision",
+    "icon": "storefront",
+    "color": null,
+    "description": "Self-service venue registration: trial defaults (1mo), owner membership, Court 1 + default hours, collision-safe slug, 1-venue-per-owner anti-abuse. Skips scripted provisioning (payload carries subscription_plan).",
+    "status": "active",
+    "trigger": "event",
+    "accountability": "all",
+    "options": {
+      "type": "action",
+      "scope": [
+        "items.create"
+      ],
+      "collections": [
+        "book_tenants"
+      ]
+    },
+    "operation": "40230a9c-a33d-4734-9a2d-558ab67e5f83",
+    "date_created": "2026-12-25T00:34:32.248Z",
+    "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
+    "flow_manager_category": null,
+    "flow_manager_order": 0,
+    "flow_manager_last_run_at": "2026-12-25T08:34:54",
+    "flow_manager_run_counter": 2,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 2,
+    "flow_manager_error_counter": 0,
+    "operations": [
+      {
+        "id": "08ee12d3-5a09-4249-b20a-28228c52c322",
+        "name": "mirror",
+        "key": "mirror",
+        "type": "likha_sql",
+        "position_x": 163,
+        "position_y": 10,
+        "options": {
+          "sql": "\n        UPDATE directus_users u\n        SET book_tenant_ids = COALESCE((\n              SELECT json_agg(j.tenant ORDER BY j.seq)\n              FROM book_tenant_users j WHERE j.\"user\" = u.id\n            ), '[]'::json),\n            book_tenant = CASE\n              WHEN u.book_tenant IS NOT NULL\n                   AND EXISTS (SELECT 1 FROM book_tenant_users j\n                               WHERE j.\"user\" = u.id AND j.tenant = u.book_tenant)\n              THEN u.book_tenant\n              ELSE (SELECT j.tenant FROM book_tenant_users j\n                    WHERE j.\"user\" = u.id ORDER BY j.seq LIMIT 1)\n            END\n        WHERE u.id = ?::uuid",
+          "binding": [
+            "{{ctx.uid}}"
+          ]
+        },
+        "resolve": "b28070c2-6dfa-4f67-aa5f-aa46733c691c",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:33.056Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "09541133-ecdc-4885-805d-6311aa8d65e8",
+        "name": "gate",
+        "key": "gate",
+        "type": "condition",
+        "position_x": 37,
+        "position_y": 10,
+        "options": {
+          "filter": {
+            "ctx": {
+              "tid": {
+                "_nnull": true
+              }
+            }
+          }
+        },
+        "resolve": "fb3967c3-6fa0-46a3-ae7a-0b3220e5b4af",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:35.507Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "2ed68d6e-9e1f-413d-8f89-6c5110864a4a",
+        "name": "fix_slug",
+        "key": "fix_slug",
+        "type": "likha_sql",
+        "position_x": 73,
+        "position_y": 10,
+        "options": {
+          "sql": "\nUPDATE book_tenants t\nSET slug = x.final_slug\nFROM (\n  SELECT t2.id,\n    COALESCE(NULLIF(BTRIM(lower(regexp_replace(t2.name, '[^a-zA-Z0-9]+', '-', 'g')), '-'), ''), 'venue') AS base\n  FROM book_tenants t2 WHERE t2.id = ?::uuid\n) src,\nLATERAL (\n  SELECT CASE\n    WHEN EXISTS (SELECT 1 FROM book_tenants o WHERE o.slug = src.base AND o.id <> src.id)\n      THEN src.base || '-' || substr(src.id::text, 1, 4)\n    ELSE src.base\n  END AS final_slug\n) x\nWHERE t.id = src.id",
+          "binding": [
+            "{{ctx.tid}}"
+          ]
+        },
+        "resolve": "fa52001e-f2c9-42a0-b701-dfc094fd0e23",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:34.830Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "371d7dcb-4721-4f08-89f1-e714cf6ca2c6",
+        "name": "build_hours",
+        "key": "build_hours",
+        "type": "exec",
+        "position_x": 127,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n        const tid = data.ctx && data.ctx.tid;\n        const rows = [0,1,2,3,4,5,6].map((d) => ({\n          tenant: tid, court: null, day_of_week: d,\n          open_time: '07:00', close_time: '23:00', closed: false,\n        }));\n        return { rows };\n      };"
+        },
+        "resolve": "47b33f20-3cb3-49ef-b420-15652405643b",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:33.754Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "40230a9c-a33d-4734-9a2d-558ab67e5f83",
+        "name": "ctx",
+        "key": "ctx",
+        "type": "exec",
+        "position_x": 19,
+        "position_y": 10,
+        "options": {
+          "code": "module.exports = async function(data) {\n        const t = data.$trigger || {};\n        const p = t.payload || {};\n        const id = t.key ?? p.id ?? (p.item && p.item.id);\n        const uid = (data.$accountability || {}).user ?? null;\n        if (id == null) throw new Error('no tenant id in trigger');\n        // scripted provisioning (provision-venue.mjs) always sends\n        // subscription_plan/max_courts — players can't (field perms strip them)\n        if (p.subscription_plan != null || p.max_courts != null) return { tid: null, uid: null };\n        return { tid: id, uid };\n      };"
+        },
+        "resolve": "09541133-ecdc-4885-805d-6311aa8d65e8",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:35.839Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "47b33f20-3cb3-49ef-b420-15652405643b",
+        "name": "default_hours",
+        "key": "default_hours",
+        "type": "item-create",
+        "position_x": 145,
+        "position_y": 10,
+        "options": {
+          "collection": "book_opening_hours",
+          "permissions": "$full",
+          "payload": "{{build_hours.rows}}"
+        },
+        "resolve": "08ee12d3-5a09-4249-b20a-28228c52c322",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:33.406Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "50e485cd-68fc-48c0-bed0-44f23e6dfe20",
+        "name": "court_one",
+        "key": "court_one",
+        "type": "item-create",
+        "position_x": 109,
+        "position_y": 10,
+        "options": {
+          "collection": "book_courts",
+          "permissions": "$full",
+          "payload": {
+            "tenant": "{{ctx.tid}}",
+            "name": "Court 1",
+            "price_per_hour": 200,
+            "status": "active",
+            "sort": 1
+          }
+        },
+        "resolve": "371d7dcb-4721-4f08-89f1-e714cf6ca2c6",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:34.123Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "b28070c2-6dfa-4f67-aa5f-aa46733c691c",
+        "name": "anti_abuse",
+        "key": "anti_abuse",
+        "type": "likha_sql",
+        "position_x": 181,
+        "position_y": 10,
+        "options": {
+          "sql": "\nUPDATE book_tenants t\nSET status = 'suspended', suspension_reason = 'manual'\nWHERE t.id = ?::uuid AND EXISTS (\n  SELECT 1 FROM book_tenant_users j\n  JOIN book_tenants other ON other.id = j.tenant\n  WHERE j.\"user\" = ?::uuid AND j.role = 'owner' AND j.tenant <> ?::uuid\n    AND other.status <> 'suspended'\n)",
+          "binding": [
+            "{{ctx.tid}}",
+            "{{ctx.uid}}",
+            "{{ctx.tid}}"
+          ]
+        },
+        "resolve": null,
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:32.641Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "fa52001e-f2c9-42a0-b701-dfc094fd0e23",
+        "name": "membership",
+        "key": "membership",
+        "type": "item-create",
+        "position_x": 91,
+        "position_y": 10,
+        "options": {
+          "collection": "book_tenant_users",
+          "permissions": "$full",
+          "payload": {
+            "tenant": "{{ctx.tid}}",
+            "user": "{{ctx.uid}}",
+            "role": "owner"
+          }
+        },
+        "resolve": "50e485cd-68fc-48c0-bed0-44f23e6dfe20",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:34.467Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "fb3967c3-6fa0-46a3-ae7a-0b3220e5b4af",
+        "name": "force_tenant",
+        "key": "force_tenant",
+        "type": "likha_sql",
+        "position_x": 55,
+        "position_y": 10,
+        "options": {
+          "sql": "\nUPDATE book_tenants t\nSET status = 'active',\n    suspension_reason = NULL,\n    subscription_plan = 'trial',\n    subscription_status = 'trialing',\n    subscription_renews_at = NOW() + INTERVAL '1 month',\n    max_courts = 1,\n    timezone = 'Asia/Manila',\n    currency = 'PHP',\n    slot_minutes = 60,\n    min_duration = 60,\n    max_duration = 240,\n    buffer_minutes = 10,\n    cancel_cutoff_hours = 24,\n    payment_timeout_minutes = 15,\n    allow_non_contiguous_slots = false,\n    auto_confirm_payments = false\nWHERE t.id = ?::uuid",
+          "binding": [
+            "{{ctx.tid}}"
+          ]
+        },
+        "resolve": "2ed68d6e-9e1f-413d-8f89-6c5110864a4a",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-25T00:34:35.168Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      }
+    ]
+  },
+  {
     "id": "0aec31d4-0144-4058-83cf-6f990a6dcfbd",
     "name": "proof_pending",
     "icon": "upload_file",
@@ -877,12 +1105,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
+    "flow_manager_last_run_at": "2026-12-25T08:36:09",
+    "flow_manager_run_counter": 7,
+    "flow_manager_last_run_operation": "530e839e-5d87-4122-be22-94027ea23efa",
+    "flow_manager_last_run_message": "skip: identity fields unchanged",
     "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
+    "flow_manager_error_counter": 7,
     "operations": [
       {
         "id": "530e839e-5d87-4122-be22-94027ea23efa",
@@ -1475,11 +1703,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-19T20:32:05",
-    "flow_manager_run_counter": 30,
+    "flow_manager_last_run_at": "2026-12-25T08:36:03",
+    "flow_manager_run_counter": 33,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 30,
+    "flow_manager_success_counter": 33,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -1524,12 +1752,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-24T13:16:11",
-    "flow_manager_run_counter": 5285,
+    "flow_manager_last_run_at": "2026-12-25T08:36:09",
+    "flow_manager_run_counter": 5292,
     "flow_manager_last_run_operation": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
     "flow_manager_last_run_message": "skip: not a manual rating change",
     "flow_manager_success_counter": 26,
-    "flow_manager_error_counter": 5242,
+    "flow_manager_error_counter": 5249,
     "operations": [
       {
         "id": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
@@ -2774,11 +3002,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-22T17:43:25",
-    "flow_manager_run_counter": 17,
+    "flow_manager_last_run_at": "2026-12-25T08:34:53",
+    "flow_manager_run_counter": 19,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 17,
+    "flow_manager_success_counter": 19,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -4158,11 +4386,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T06:30:44",
-    "flow_manager_run_counter": 12160,
+    "flow_manager_last_run_at": "2026-12-25T08:20:06",
+    "flow_manager_run_counter": 12161,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 11541,
+    "flow_manager_success_counter": 11542,
     "flow_manager_error_counter": 4,
     "operations": [
       {
@@ -5011,11 +5239,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-22T17:43:25",
-    "flow_manager_run_counter": 17,
+    "flow_manager_last_run_at": "2026-12-25T08:34:53",
+    "flow_manager_run_counter": 19,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 17,
+    "flow_manager_success_counter": 19,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -6200,12 +6428,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-24T11:22:50",
-    "flow_manager_run_counter": 3467,
-    "flow_manager_last_run_operation": "7eb41fe4-a924-4512-8d74-a93d597d7a6e",
-    "flow_manager_last_run_message": "skip: flags unchanged",
+    "flow_manager_last_run_at": "2026-12-25T08:17:56",
+    "flow_manager_run_counter": 3468,
+    "flow_manager_last_run_operation": "04e58847-d03f-4068-b790-49f5f46de1ee",
+    "flow_manager_last_run_message": "skip: payload has no appState.matchmaking",
     "flow_manager_success_counter": 14,
-    "flow_manager_error_counter": 3449,
+    "flow_manager_error_counter": 3450,
     "operations": [
       {
         "id": "04e58847-d03f-4068-b790-49f5f46de1ee",
@@ -6851,11 +7079,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-24T11:22:55",
-    "flow_manager_run_counter": 53828,
+    "flow_manager_last_run_at": "2026-12-25T08:18:01",
+    "flow_manager_run_counter": 53829,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 52504,
+    "flow_manager_success_counter": 52505,
     "flow_manager_error_counter": 856,
     "operations": [
       {
@@ -7446,11 +7674,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:25:00",
-    "flow_manager_run_counter": 5,
+    "flow_manager_last_run_at": "2026-12-25T08:35:00",
+    "flow_manager_run_counter": 19,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 5,
+    "flow_manager_success_counter": 19,
     "flow_manager_error_counter": 0,
     "operations": [
       {

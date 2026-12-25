@@ -78,13 +78,20 @@
 
     <template v-if="contextLoaded">
       <div v-if="!activeVenue" class="manage-empty" style="max-width: 460px; margin: 0 auto">
-        <q-icon name="storefront" size="64px" color="grey-4" class="q-mb-sm" />
-        <div class="text-h6 text-weight-bold">No venue access yet</div>
+        <q-icon name="storefront" size="64px" color="accent" class="q-mb-sm" />
+        <div class="text-h6 text-weight-bold">Run your venue on DinkMatch</div>
         <div class="text-body2 q-mt-xs">
-          This account is not linked to a booking venue. Ask your venue owner to add you as staff,
-          or contact Zyberlab if you expected access.
+          Online bookings, walk-in console, customer tracking — free for your first month,
+          ready in about a minute.
         </div>
-        <q-btn unelevated rounded color="accent" label="Back to profile" class="q-mt-lg" to="/profile" />
+        <q-btn
+          unelevated rounded color="accent" no-caps size="lg"
+          label="List your venue — free trial" class="q-mt-lg" to="/book/register"
+        />
+        <div class="text-caption text-grey-7 q-mt-md">
+          Joining an existing venue as staff? Ask the owner to add you from their
+          Settings → Staff tab, then come back here.
+        </div>
       </div>
 
       <router-view v-else :key="activeVenueId || 'venue'" />

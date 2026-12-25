@@ -82,6 +82,12 @@ const routes: RouteRecordRaw[] = [
         redirect: '/book',
       },
       {
+        // self-service venue onboarding — 1-month trial, one court, defaults
+        path: 'book/register',
+        component: () => import('pages/book/BookRegisterVenuePage.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
         path: 'book/v/:slug',
         component: () => import('pages/book/BookVenuePage.vue'),
       },
