@@ -591,6 +591,7 @@ export async function createWalkInBooking(payload: {
   const created = await req<unknown>(
     createItem('book_bookings', {
       tenant: payload.tenantId,
+      customer: null,
       customer_name: payload.customerName,
       customer_phone: payload.customerPhone || null,
       customer_email: payload.customerEmail || null,

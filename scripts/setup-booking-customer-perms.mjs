@@ -63,17 +63,28 @@ const PERMS = [
     ['id', 'tenant', 'court', 'date', 'date_start', 'date_end', 'all_day',
      'start_time', 'end_time', 'reason']],
   // --- bookings: own only; create locked to pending_payment/unpaid/app ---
+  // Venue staff also carry this policy (union model) — the _or branch lets
+  // members create staff-shape bookings at their own venues. Directus merges
+  // same-collection validations across policies, so the tenant policy's
+  // bookings-create validation MUST stay null (see setup-booking-permissions).
   ['book_bookings', 'read', OWN_BOOKING, BOOKING_CUSTOMER_FIELDS],
   ['book_bookings', 'create', {},
     ['tenant', 'customer_name', 'customer_phone', 'customer_email', 'notes', 'slots'],
-    { status: { _eq: 'pending_payment' }, payment_status: { _eq: 'unpaid' }, source: { _eq: 'app' } },
+    { _or: [
+      { status: { _eq: 'pending_payment' }, payment_status: { _eq: 'unpaid' }, source: { _eq: 'app' } },
+      { tenant: { _in: '$CURRENT_USER.book_tenant_ids' } },
+    ] },
     { status: 'pending_payment', payment_status: 'unpaid', source: 'app', customer: '$CURRENT_USER.id' }],
-  // cancel only unpaid/pending: paid or verification-in-flight bookings need venue handling
+  // cancel only unpaid/pending: paid or verification-in-flight bookings need venue handling.
+  // Status writes are gated by the per-user allowed_write_statuses whitelist
+  // (customers: cancelled/pending; venue members: full set — synced by
+  // tenant_user_sync). Field-value validation can't discriminate actors, so
+  // the whitelist lives on the user record instead.
   ['book_bookings', 'update',
     { _and: [OWN_BOOKING, { status: { _eq: 'pending_payment' } },
              { payment_status: { _eq: 'unpaid' } }] },
     ['status', 'cancel_reason'],
-    { status: { _eq: 'cancelled' } },
+    { status: { _in: '$CURRENT_USER.allowed_write_statuses' } },
     { status: 'cancelled' }],
   // --- slots: customers create held slots; price/duration/tenant are flow-owned ---
   ['book_booking_slots', 'read', SLOTS_READ,
@@ -90,7 +101,7 @@ const PERMS = [
   // deep-filter validation fails closed on create — ownership enforced by child_record_guard flow
   ['book_payments', 'create', OWN_VIA_BOOKING,
     ['booking', 'method', 'amount', 'reference', 'receipt_file'],
-    { status: { _eq: 'pending' } },
+    { status: { _in: '$CURRENT_USER.allowed_write_statuses' } },
     { status: 'pending' }],
   // --- proofs: upload own; approve/reject is tenant-only ---
   ['book_payment_proofs', 'read', OWN_VIA_BOOKING,

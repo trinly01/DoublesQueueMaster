@@ -1,7 +1,13 @@
 /**
  * Provision a new venue tenant end-to-end (client onboarding):
- *   user account (role book_tenant) → tenant → owner membership → courts
- *   → venue-wide weekly opening hours → optional time-based rate windows.
+ *   user account (Player role + per-user book_tenant policy) → tenant →
+ *   owner membership → courts → venue-wide weekly opening hours → optional
+ *   time-based rate windows.
+ *
+ * Union model: venue owners stay Player-role users (clubs/open play keep
+ * working); the book_tenant policy attaches to the USER via /access — never
+ * to the Player role (role attachment merges staff presets/validations into
+ * every customer's permission set and breaks customer booking creation).
  *
  * Usage:
  *   node scripts/provision-venue.mjs path/to/venue-config.json
@@ -81,9 +87,9 @@ async function main() {
   const existingUsers = await api('GET', `/users?filter[email][_eq]=${encodeURIComponent(cfg.email)}&fields=id,email&limit=1`);
   let userId = existingUsers?.[0]?.id ?? null;
   if (userId) console.log(`= user exists ${cfg.email} (${userId}) — reusing, password untouched`);
-  const roles = await api('GET', '/roles?filter[name][_eq]=book_tenant&fields=id&limit=1');
+  const roles = await api('GET', '/roles?filter[name][_eq]=Player&fields=id&limit=1');
   const roleId = roles?.[0]?.id;
-  if (!roleId) throw new Error('book_tenant role not found');
+  if (!roleId) throw new Error('Player role not found');
   if (!userId) {
     const user = await api('POST', '/users', {
       email: cfg.email, password: cfg.password,
@@ -118,18 +124,30 @@ async function main() {
   });
   console.log(`+ tenant ${cfg.venue.name} (${tenant.id})`);
 
-  // 3. owner membership — tenant_user_sync mirrors book_tenant/_ids on the user
+  // 3. owner membership — tenant_user_sync mirrors book_tenant/_ids and sets
+  // the staff status whitelist on the user (membership create emits events)
   await api('POST', '/items/book_tenant_users', { tenant: tenant.id, user: userId, role: 'owner' });
   console.log('+ membership owner');
 
+  // 4. per-user book_tenant policy attachment — venue powers without touching
+  // the Player role. Idempotent: skip if the access row already exists.
+  const TENANT_POLICY = '6dae3bf8-8f04-4223-b011-c64c5c1c2da1';
+  const existingAccess = await api('GET', `/access?filter[user][_eq]=${userId}&filter[policy][_eq]=${TENANT_POLICY}&fields=id&limit=1`);
+  if (!existingAccess?.length) {
+    await api('POST', '/access', { user: userId, policy: TENANT_POLICY });
+    console.log('+ book_tenant policy attached to user');
+  } else {
+    console.log('= book_tenant policy already attached to user');
+  }
+
   // the backend's registration hook resets new users to the default Player
-  // role — re-assert book_tenant AFTER all creation side-effects settled
+  // role — re-assert Player AFTER all creation side-effects settled
   await api('PATCH', `/users/${userId}`, { role: roleId });
   const check = await api('GET', `/users/${userId}?fields=role`);
   if (check?.role !== roleId) throw new Error(`role assertion failed — user role is ${check?.role}, expected ${roleId}`);
-  console.log('= role book_tenant verified');
+  console.log('= role Player verified');
 
-  // 4. courts
+  // 5. courts
   for (const [i, court] of cfg.courts.entries()) {
     await api('POST', '/items/book_courts', {
       tenant: tenant.id, name: court.name,
@@ -140,7 +158,7 @@ async function main() {
     console.log(`+ court ${court.name} ₱${court.pricePerHour}/hr`);
   }
 
-  // 5. venue-wide weekly hours (court=null → default all courts inherit)
+  // 6. venue-wide weekly hours (court=null → default all courts inherit)
   const days = cfg.hours.days ?? [0, 1, 2, 3, 4, 5, 6];
   for (const day of days) {
     await api('POST', '/items/book_opening_hours', {

@@ -88,8 +88,14 @@ const PERMS = [
   ['book_court_photos', 'update', CT, ['photo', 'caption', 'sort']],
   ['book_court_photos', 'delete', CT, ['*']],
   // --- bookings: tenant creates = walk-ins only, auto confirmed+paid ---
+  // Validation MUST stay null: Directus merges same-collection validations
+  // across policies (staff carry Player + this policy). The Player policy's
+  // bookings-create validation already has a staff branch
+  // ({tenant: {_in: $CURRENT_USER.book_tenant_ids}}) — a second validation
+  // here would AND/OR-merge and reject staff creates. Presets are redundant
+  // (walk-in client sends explicit values) but harmless.
   ['book_bookings', 'read', R_BOOKINGS, ['*']],
-  ['book_bookings', 'create', T, ['*'], VACTIVE,
+  ['book_bookings', 'create', T, ['*'], null,
     { source: 'walk_in', status: 'confirmed', payment_status: 'paid',
       tenant: '$CURRENT_USER.book_tenant' }],
   ['book_bookings', 'update', T, BOOKING_TENANT_UPDATE],

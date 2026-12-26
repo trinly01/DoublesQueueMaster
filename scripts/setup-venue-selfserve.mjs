@@ -7,11 +7,15 @@
  *    (name/slug/description/address/geo/contact). Players cannot send
  *    status/subscription/max_courts; the flow forces them server-side.
  *
- * 2. book_tenant POLICY attached to the Player ROLE (one-time). Union model:
- *    everyone keeps player powers (clubs/open play) at all times; venue
- *    powers come from the same policy, scoped by book_tenant_users
- *    membership — a player with no memberships matches nothing, so there is
- *    no practical privilege expansion. No per-user access rows needed.
+ * 2. book_tenant POLICY attached PER-USER to venue members (owner + staff).
+ *    Union model: everyone keeps player powers (clubs/open play) at all
+ *    times; venue powers come from the same policy, scoped by
+ *    book_tenant_users membership — a player with no memberships matches
+ *    nothing. The policy must NEVER attach to the Player ROLE: role-level
+ *    attachment merges staff presets/validations into every customer's
+ *    permission set and breaks customer booking creation (2026-12-26
+ *    incident). Status writes are gated by the per-user
+ *    allowed_write_statuses whitelist (tenant_user_sync maintains it).
  *
  * 3. Flow `venue_selfserve_provision` on items.create book_tenants:
  *      ctx      — extract tenant id; skip scripted provisioning (payload
@@ -19,12 +23,14 @@
  *      gate     — condition: only proceed for self-service creates
  *      force_tenant / fix_slug — likha_sql UPDATEs (trial 1mo, max_courts 1,
  *                 booking defaults, collision-safe slug)
- *      read_tenant — item-read ($full) for user_created (the owner)
- *      membership — item-create book_tenant_users role=owner ($full). Goes
- *                 through the items service → fires tenant_user_sync →
- *                 book_tenant/book_tenant_ids mirror is automatic
+ *      membership — item-create book_tenant_users role=owner ($full)
  *      court_one — item-create book_courts Court 1, ₱200 fallback price
  *      build_hours + default_hours — 7 venue-wide rows 07:00-23:00
+ *      mirror   — likha_sql: book_tenant_ids/book_tenant mirror + staff
+ *                 status whitelist (item-create emits no events, so
+ *                 tenant_user_sync never fires for this membership)
+ *      attach_policy — request op POST /access {policy: book_tenant,
+ *                 user: creator} — grants the venue policy per-user
  *      anti_abuse — creator already owns another active venue → suspend the
  *                 new one (manual) — 1 venue per account on trial
  *
@@ -40,7 +46,9 @@ if (!TOKEN) throw new Error('BOOKING_ADMIN_TOKEN is not set — copy .env.exampl
 const BASE = 'https://api.dinkmatch.club';
 const PLAYER_POLICY = 'e42bc857-e635-4813-8df4-cce3477bb559';
 const TENANT_POLICY = '6dae3bf8-8f04-4223-b011-c64c5c1c2da1';
+const TENANT_POLICY_ID = TENANT_POLICY;
 const PLAYER_ROLE = '2f2b5b78-25ed-4f65-8fe3-0549b4d3a72c';
+const STAFF_WL = '["cancelled","pending","pending_payment","confirmed","rejected","completed","no_show","paid","failed","refunded","expired","held"]';
 
 async function api(method, path, body) {
   const res = await fetch(`${BASE}${path}`, {
@@ -64,11 +72,18 @@ async function ensurePlayerCreatePerm() {
   console.log('+ player book_tenants.create perm (input fields only)');
 }
 
-async function ensureRolePolicyAttachment() {
+// The book_tenant policy must stay OFF the Player role — role-level
+// attachment merges staff presets/validations into every customer's
+// permission set and breaks customer booking creation (2026-12-26 incident).
+// Venue powers attach per-user instead (flow attach_policy op + staff
+// migrations). This guard removes the role attachment if it ever reappears.
+async function ensureNoRolePolicyAttachment() {
   const existing = await api('GET', `/access?filter[role][_eq]=${PLAYER_ROLE}&filter[policy][_eq]=${TENANT_POLICY}&fields=id`);
-  if ((existing || []).length) { console.log('= book_tenant policy already attached to Player role'); return; }
-  await api('POST', '/access', { role: PLAYER_ROLE, policy: TENANT_POLICY });
-  console.log('+ book_tenant policy attached to Player role (union model)');
+  for (const row of existing || []) {
+    await api('DELETE', `/access/${row.id}`);
+    console.log('- removed book_tenant policy from Player role (must stay per-user)');
+  }
+  if (!(existing || []).length) console.log('= book_tenant policy not on Player role (correct)');
 }
 
 const FORCE_TENANT_SQL = `
@@ -185,7 +200,8 @@ async function ensureFlow() {
     }],
     // item-create ops do NOT emit events by default → tenant_user_sync never
     // fires for the membership row. Mirror the ids deterministically instead
-    // (same recompute as tenant_user_sync, scoped to the creator).
+    // (same recompute as tenant_user_sync, scoped to the creator) and set the
+    // staff status whitelist in the same pass.
     ['mirror', 'likha_sql', {
       sql: `
         UPDATE directus_users u
@@ -200,9 +216,24 @@ async function ensureFlow() {
               THEN u.book_tenant
               ELSE (SELECT j.tenant FROM book_tenant_users j
                     WHERE j."user" = u.id ORDER BY j.seq LIMIT 1)
-            END
+            END,
+            allowed_write_statuses = '${STAFF_WL}'::json
         WHERE u.id = ?::uuid`,
       binding: [T('ctx.uid')],
+    }],
+    // Venue powers come from the book_tenant policy attached PER-USER (the
+    // Player role must stay clean — role-level attachment collides with
+    // customer presets/validations on shared collections). /items/directus_access
+    // is not writable via the items API, so attach via the /access endpoint.
+    // NOTE: embeds the admin token in flow options — same trust domain as .env.
+    ['attach_policy', 'request', {
+      method: 'POST',
+      url: `${BASE}/access`,
+      headers: [
+        { header: 'Authorization', value: process.env.BOOKING_ADMIN_TOKEN },
+        { header: 'Content-Type', value: 'application/json' },
+      ],
+      body: JSON.stringify({ policy: TENANT_POLICY_ID, user: T('ctx.uid') }),
     }],
     ['anti_abuse', 'likha_sql', {
       sql: ANTI_ABUSE_SQL,
@@ -227,6 +258,6 @@ async function ensureFlow() {
 }
 
 await ensurePlayerCreatePerm();
-await ensureRolePolicyAttachment();
+await ensureNoRolePolicyAttachment();
 await ensureFlow();
 console.log('done.');

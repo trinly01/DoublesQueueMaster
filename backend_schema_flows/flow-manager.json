@@ -186,11 +186,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:34:54",
-    "flow_manager_run_counter": 2,
+    "flow_manager_last_run_at": "2026-12-26T12:36:58",
+    "flow_manager_run_counter": 5,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 2,
+    "flow_manager_success_counter": 5,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -206,7 +206,7 @@
             "{{ctx.uid}}"
           ]
         },
-        "resolve": "b28070c2-6dfa-4f67-aa5f-aa46733c691c",
+        "resolve": "c41ecfd0-9d70-43ae-9f0f-0be8d6666ccb",
         "reject": null,
         "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
         "date_created": "2026-12-25T00:34:33.056Z",
@@ -251,6 +251,22 @@
         "reject": null,
         "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
         "date_created": "2026-12-25T00:34:34.830Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
+        "id": "335cb881-6444-4189-a5ce-29096b340e0a",
+        "name": "set_whitelist",
+        "key": "set_whitelist",
+        "type": "likha_sql",
+        "position_x": 10,
+        "position_y": 10,
+        "options": {
+          "sql": "UPDATE directus_users SET allowed_write_statuses = '[\"cancelled\",\"pending\",\"pending_payment\",\"confirmed\",\"rejected\",\"completed\",\"no_show\",\"paid\",\"failed\",\"refunded\",\"expired\",\"held\"]'::json WHERE id = '{{$accountability.user}}'"
+        },
+        "resolve": "b28070c2-6dfa-4f67-aa5f-aa46733c691c",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-26T04:34:24.690Z",
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
@@ -349,6 +365,34 @@
         "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
       },
       {
+        "id": "c41ecfd0-9d70-43ae-9f0f-0be8d6666ccb",
+        "name": "attach_policy",
+        "key": "attach_policy",
+        "type": "request",
+        "position_x": 10,
+        "position_y": 10,
+        "options": {
+          "method": "POST",
+          "url": "https://api.dinkmatch.club/access",
+          "headers": [
+            {
+              "header": "Authorization",
+              "value": "Bearer cNdejC1CFRjloX-Z6gvtccdQPK03j-vf"
+            },
+            {
+              "header": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\"policy\":\"6dae3bf8-8f04-4223-b011-c64c5c1c2da1\",\"user\":\"{{$accountability.user}}\"}"
+        },
+        "resolve": "335cb881-6444-4189-a5ce-29096b340e0a",
+        "reject": null,
+        "flow": "099ac423-29af-46e8-a261-ad3e9aee9672",
+        "date_created": "2026-12-26T04:34:23.976Z",
+        "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73"
+      },
+      {
         "id": "fa52001e-f2c9-42a0-b701-dfc094fd0e23",
         "name": "membership",
         "key": "membership",
@@ -414,11 +458,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
+    "flow_manager_last_run_at": "2026-12-26T11:46:10",
+    "flow_manager_run_counter": 1,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
+    "flow_manager_success_counter": 1,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -812,12 +856,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
+    "flow_manager_last_run_at": "2026-12-26T11:46:10",
+    "flow_manager_run_counter": 1,
+    "flow_manager_last_run_operation": "1ef4c539-06e1-48c1-a7ee-e89ffd836e59",
+    "flow_manager_last_run_message": "skip: booking not confirmed (pending_payment)",
     "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
+    "flow_manager_error_counter": 1,
     "operations": [
       {
         "id": "0c674651-c58a-4c12-9b46-d8f78ec03dfe",
@@ -1105,12 +1149,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:36:09",
-    "flow_manager_run_counter": 7,
-    "flow_manager_last_run_operation": "530e839e-5d87-4122-be22-94027ea23efa",
-    "flow_manager_last_run_message": "skip: identity fields unchanged",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 7,
+    "flow_manager_last_run_at": "2026-12-26T12:36:56",
+    "flow_manager_run_counter": 29,
+    "flow_manager_last_run_operation": "",
+    "flow_manager_last_run_message": "",
+    "flow_manager_success_counter": 5,
+    "flow_manager_error_counter": 24,
     "operations": [
       {
         "id": "530e839e-5d87-4122-be22-94027ea23efa",
@@ -1634,11 +1678,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:24:45",
-    "flow_manager_run_counter": 5,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 20,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 5,
+    "flow_manager_success_counter": 20,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -1703,11 +1747,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:36:03",
-    "flow_manager_run_counter": 33,
+    "flow_manager_last_run_at": "2026-12-26T11:48:45",
+    "flow_manager_run_counter": 35,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 33,
+    "flow_manager_success_counter": 35,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -1718,8 +1762,7 @@
         "position_x": 30,
         "position_y": 10,
         "options": {
-          "sql": "\nUPDATE directus_users u\nSET book_tenant_ids = COALESCE((\n      SELECT json_agg(j.tenant ORDER BY j.seq)\n      FROM book_tenant_users j WHERE j.\"user\" = u.id\n    ), '[]'::json),\n    book_tenant = CASE\n      WHEN u.book_tenant IS NOT NULL\n           AND EXISTS (SELECT 1 FROM book_tenant_users j\n                       WHERE j.\"user\" = u.id AND j.tenant = u.book_tenant)\n      THEN u.book_tenant\n      ELSE (SELECT j.tenant FROM book_tenant_users j\n            WHERE j.\"user\" = u.id ORDER BY j.seq LIMIT 1)\n    END\nWHERE u.id IN (\n  SELECT \"user\" FROM book_tenant_users\n  UNION\n  SELECT id FROM directus_users WHERE book_tenant_ids IS NOT NULL\n)",
-          "binding": []
+          "sql": "\nUPDATE directus_users u\nSET book_tenant_ids = COALESCE((\n      SELECT json_agg(j.tenant ORDER BY j.seq)\n      FROM book_tenant_users j WHERE j.\"user\" = u.id\n    ), '[]'::json),\n    book_tenant = CASE\n      WHEN u.book_tenant IS NOT NULL\n           AND EXISTS (SELECT 1 FROM book_tenant_users j\n                       WHERE j.\"user\" = u.id AND j.tenant = u.book_tenant)\n      THEN u.book_tenant\n      ELSE (SELECT j.tenant FROM book_tenant_users j\n            WHERE j.\"user\" = u.id ORDER BY j.seq LIMIT 1)\n    END,\n    allowed_write_statuses = CASE\n      WHEN EXISTS (SELECT 1 FROM book_tenant_users j WHERE j.\"user\" = u.id)\n      THEN '[\"cancelled\",\"pending\",\"pending_payment\",\"confirmed\",\"rejected\",\"completed\",\"no_show\",\"paid\",\"failed\",\"refunded\",\"expired\",\"held\"]'::json\n      ELSE '[\"cancelled\",\"pending\"]'::json\n    END\nWHERE u.id IN (\n  SELECT \"user\" FROM book_tenant_users\n  UNION\n  SELECT id FROM directus_users WHERE book_tenant_ids IS NOT NULL\n  UNION\n  SELECT id FROM directus_users\n  WHERE allowed_write_statuses IS NOT NULL\n    AND allowed_write_statuses::jsonb <> '[\"cancelled\",\"pending\"]'::jsonb\n)"
         },
         "resolve": null,
         "reject": null,
@@ -1752,12 +1795,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:36:09",
-    "flow_manager_run_counter": 5292,
+    "flow_manager_last_run_at": "2026-12-26T12:30:57",
+    "flow_manager_run_counter": 5309,
     "flow_manager_last_run_operation": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
     "flow_manager_last_run_message": "skip: not a manual rating change",
     "flow_manager_success_counter": 26,
-    "flow_manager_error_counter": 5249,
+    "flow_manager_error_counter": 5266,
     "operations": [
       {
         "id": "4ad98652-82a3-4b81-9759-b32ef5277f5a",
@@ -1955,11 +1998,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:24:45",
-    "flow_manager_run_counter": 5,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 42,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 5,
+    "flow_manager_success_counter": 42,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -2017,11 +2060,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
+    "flow_manager_last_run_at": "2026-12-25T15:00:00",
+    "flow_manager_run_counter": 1,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
+    "flow_manager_success_counter": 1,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -2476,12 +2519,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 22,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
+    "flow_manager_success_counter": 18,
+    "flow_manager_error_counter": 4,
     "operations": [
       {
         "id": "b2402df5-32ac-4a83-bb12-ed7274f84152",
@@ -2808,11 +2851,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:25:01",
-    "flow_manager_run_counter": 10,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 29,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 8,
+    "flow_manager_success_counter": 27,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -3002,11 +3045,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:34:53",
-    "flow_manager_run_counter": 19,
+    "flow_manager_last_run_at": "2026-12-25T08:53:11",
+    "flow_manager_run_counter": 20,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 19,
+    "flow_manager_success_counter": 20,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -3345,11 +3388,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:24:45",
-    "flow_manager_run_counter": 9,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 24,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 8,
+    "flow_manager_success_counter": 23,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -3664,12 +3707,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:24:45",
-    "flow_manager_run_counter": 9,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 24,
     "flow_manager_last_run_operation": "ef994f79-e1f3-4e89-b46c-366d346af41a",
     "flow_manager_last_run_message": "WITH cur AS (\n           SELECT booking, court, date FROM book_booking_slots WHERE id = $1\n         ),\n         base AS (\n           SELECT s2.id, s2.court, s2.date, s2.seq,\n             EXTRACT(EPOCH FROM s2.start_time) AS st,\n             EXTRACT(EPOCH FROM s2.end_time) + CASE WHEN s2.end_time <= s2.start_time THEN 86400 ELSE 0 END AS en\n           FROM book_booking_slots s2, cur\n           WHERE s2.booking = cur.booking AND s2.status IN ('held','confirmed')\n         ),\n         sib AS (\n           SELECT id, court, date, st, en,\n             LAG(en)  OVER w AS prev_en,\n             LEAD(st) OVER w AS next_st\n           FROM base\n           WINDOW w AS (PARTITION BY court, date ORDER BY st, seq)\n         ),\n         gaps AS (\n           SELECT s.id AS slot_id, g.court, g.date, g.a, g.b FROM sib s\n           JOIN LATERAL (VALUES\n             (s.prev_en, s.st),\n             (s.en, s.next_st)\n           ) AS g(a, b) ON g.a IS NOT NULL AND g.b IS NOT NULL\n         ),\n         bad AS (\n           SELECT DISTINCT g.slot_id\n           FROM gaps g\n           JOIN book_courts c ON c.id = g.court\n           JOIN book_tenants t ON t.id = c.tenant\n           WHERE t.allow_non_contiguous_slots IS NOT TRUE\n             AND g.a <> g.b\n             AND EXISTS (\n               SELECT 1 FROM generate_series(\n                 FLOOR(g.a / 60),\n                 CEIL(g.b / 60) - 1,\n                 COALESCE(t.slot_minutes, 60)\n               ) AS m\n               WHERE NOT (\n                 EXISTS (SELECT 1 FROM book_booking_slots o\n                         WHERE o.court = g.court AND o.date = g.date\n                           AND o.booking <> (SELECT booking FROM cur)\n                           AND o.status IN ('held','confirmed')\n                           AND EXTRACT(EPOCH FROM o.start_time) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                           AND EXTRACT(EPOCH FROM o.end_time) + CASE WHEN o.end_time <= o.start_time THEN 86400 ELSE 0 END > m * 60)\n                 OR EXISTS (SELECT 1 FROM book_closures cl\n                            JOIN book_courts c2 ON c2.id = g.court\n                            WHERE cl.tenant = c2.tenant\n                              AND (cl.court = g.court OR cl.court IS NULL)\n                              AND COALESCE(cl.date_start, cl.date) <= g.date\n                              AND COALESCE(cl.date_end, cl.date) >= g.date\n                              AND (cl.all_day\n                                   OR (EXTRACT(EPOCH FROM COALESCE(cl.start_time, '00:00'::time)) < (m + COALESCE(t.slot_minutes, 60)) * 60\n                                       AND EXTRACT(EPOCH FROM COALESCE(cl.end_time, '23:59:59'::time)) > m * 60)))\n               )\n             )\n         )\n         UPDATE book_booking_slots SET status = 'cancelled'\n         WHERE id IN (SELECT slot_id FROM bad) AND status IN ('held','confirmed') - column g.court does not exist",
     "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 7,
+    "flow_manager_error_counter": 22,
     "operations": [
       {
         "id": "1d6b64d4-d462-4204-9e58-245174efb8f2",
@@ -4386,11 +4429,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:20:06",
-    "flow_manager_run_counter": 12161,
+    "flow_manager_last_run_at": "2026-12-26T12:34:59",
+    "flow_manager_run_counter": 12171,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 11542,
+    "flow_manager_success_counter": 11552,
     "flow_manager_error_counter": 4,
     "operations": [
       {
@@ -5239,11 +5282,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:34:53",
-    "flow_manager_run_counter": 19,
+    "flow_manager_last_run_at": "2026-12-25T08:53:11",
+    "flow_manager_run_counter": 20,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 19,
+    "flow_manager_success_counter": 20,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -5306,11 +5349,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T07:24:45",
-    "flow_manager_run_counter": 9,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 24,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 8,
+    "flow_manager_success_counter": 23,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -5538,11 +5581,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T01:30:00",
-    "flow_manager_run_counter": 6,
+    "flow_manager_last_run_at": "2026-12-26T01:30:00",
+    "flow_manager_run_counter": 7,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 6,
+    "flow_manager_success_counter": 7,
     "flow_manager_error_counter": 0,
     "operations": [
       {
@@ -6324,11 +6367,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-24T04:48:00",
-    "flow_manager_run_counter": 851,
+    "flow_manager_last_run_at": "2026-12-26T12:36:56",
+    "flow_manager_run_counter": 856,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 849,
+    "flow_manager_success_counter": 854,
     "flow_manager_error_counter": 1,
     "operations": [
       {
@@ -6659,12 +6702,12 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": null,
-    "flow_manager_run_counter": 0,
-    "flow_manager_last_run_operation": "",
-    "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 0,
-    "flow_manager_error_counter": 0,
+    "flow_manager_last_run_at": "2026-12-26T12:37:16",
+    "flow_manager_run_counter": 22,
+    "flow_manager_last_run_operation": "81bfdcf2-8bbb-4511-939d-e64e20789a94",
+    "flow_manager_last_run_message": "skip: no recipient email",
+    "flow_manager_success_counter": 1,
+    "flow_manager_error_counter": 21,
     "operations": [
       {
         "id": "81bfdcf2-8bbb-4511-939d-e64e20789a94",
@@ -7674,11 +7717,11 @@
     "user_created": "0ad68234-236f-46d3-bc42-8b5cf35e8e73",
     "flow_manager_category": null,
     "flow_manager_order": 0,
-    "flow_manager_last_run_at": "2026-12-25T08:35:00",
-    "flow_manager_run_counter": 19,
+    "flow_manager_last_run_at": "2026-12-26T12:35:00",
+    "flow_manager_run_counter": 355,
     "flow_manager_last_run_operation": "",
     "flow_manager_last_run_message": "",
-    "flow_manager_success_counter": 19,
+    "flow_manager_success_counter": 355,
     "flow_manager_error_counter": 0,
     "operations": [
       {

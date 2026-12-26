@@ -35,6 +35,12 @@ async function api(method, path, body) {
 // Recompute book_tenant_ids for every staff user (junction members + anyone
 // with a non-null ids array). Also repairs book_tenant: if it no longer
 // points at a member venue, reset to the user's first junction venue (or null).
+// Also maintains allowed_write_statuses — the per-user whitelist that gates
+// status writes in permission validation (customers: cancelled+pending only;
+// venue members: full transition set). Membership presence is the discriminator
+// because field-value validation cannot tell actors apart.
+const STAFF_WL = '["cancelled","pending","pending_payment","confirmed","rejected","completed","no_show","paid","failed","refunded","expired","held"]';
+const CUST_WL = '["cancelled","pending"]';
 const SYNC_SQL = `
 UPDATE directus_users u
 SET book_tenant_ids = COALESCE((
@@ -48,11 +54,20 @@ SET book_tenant_ids = COALESCE((
       THEN u.book_tenant
       ELSE (SELECT j.tenant FROM book_tenant_users j
             WHERE j."user" = u.id ORDER BY j.seq LIMIT 1)
+    END,
+    allowed_write_statuses = CASE
+      WHEN EXISTS (SELECT 1 FROM book_tenant_users j WHERE j."user" = u.id)
+      THEN '${STAFF_WL}'::json
+      ELSE '${CUST_WL}'::json
     END
 WHERE u.id IN (
   SELECT "user" FROM book_tenant_users
   UNION
   SELECT id FROM directus_users WHERE book_tenant_ids IS NOT NULL
+  UNION
+  SELECT id FROM directus_users
+  WHERE allowed_write_statuses IS NOT NULL
+    AND allowed_write_statuses::jsonb <> '${CUST_WL}'::jsonb
 )`;
 
 async function ensureFlow() {
@@ -93,13 +108,13 @@ async function backfill() {
     const sorted = [...new Set(rows.map((r) => r.tenant))]
       .sort((a, b) => (rows.find((r) => r.tenant === a)?.seq ?? 0) - (rows.find((r) => r.tenant === b)?.seq ?? 0));
     const u = await api('GET', `/users/${uid}?fields=id,book_tenant`);
-    const body = { book_tenant_ids: sorted };
+    const body = { book_tenant_ids: sorted, allowed_write_statuses: JSON.parse(STAFF_WL) };
     // repair book_tenant if it points outside membership
     if (u.book_tenant != null && !sorted.includes(u.book_tenant)) body.book_tenant = sorted[0];
     await api('PATCH', `/users/${uid}`, body);
     n++;
   }
-  console.log(`+ backfilled book_tenant_ids for ${n} staff user(s)`);
+  console.log(`+ backfilled book_tenant_ids + allowed_write_statuses for ${n} staff user(s)`);
 }
 
 await ensureFlow();
